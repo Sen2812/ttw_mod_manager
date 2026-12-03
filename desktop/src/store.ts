@@ -5,8 +5,13 @@ import { enabledModsSignature } from "./utils/enabled-mods-signature";
 let overwriteRefreshInFlight: Promise<void> | null = null;
 let overwriteRefreshNeedsFull = false;
 
+/** Main area of the window: the mod list, or the unit encyclopedia (WH3 only). */
+export type AppView = "mods" | "encyclopedia";
+
 interface AppState {
   mods: Mod[]; presets: Preset[]; games: GameInfo[]; currentGame: string;
+  activeView: AppView;
+  setActiveView: (view: AppView) => void;
   folderPaths?: { gamePath?: string; contentFolder?: string; dataFolder?: string };
   activePresetName: string | null;
   isScanning: boolean; isLaunching: boolean; isDirty: boolean; isSaving: boolean;
@@ -66,6 +71,8 @@ interface AppState {
 
 export const useStore = create<AppState>((set, get) => ({
   mods: [], presets: [], games: [], currentGame: "wh3", folderPaths: undefined,
+  activeView: "mods",
+  setActiveView: (activeView) => set({ activeView }),
   activePresetName: null, isScanning: false, isLaunching: false, isDirty: false, isSaving: false,
   showGameMenu: false, showNewPresetModal: false, showSettingsPage: false, showFeaturesPage: false, showCompatPanel: false,
   compatFocusMod: null, overwriteStats: null, overwriteAnalysis: null, overwriteAnalysisKey: null,
@@ -78,7 +85,11 @@ export const useStore = create<AppState>((set, get) => ({
   setMods: (mods) => set({ mods }),
   setPresets: (presets) => set({ presets }),
   setGames: (games) => set({ games }),
-  setCurrentGame: (currentGame) => set({ currentGame }),  setFolderPaths: (folderPaths) => set({ folderPaths }),
+  setCurrentGame: (currentGame) => set((state) => ({
+    currentGame,
+    activeView: currentGame === "wh3" ? state.activeView : "mods",
+  })),
+  setFolderPaths: (folderPaths) => set({ folderPaths }),
   setActivePresetName: (activePresetName) => {
     set({ activePresetName });
     window.api?.setActivePresetName(activePresetName).catch(console.error);

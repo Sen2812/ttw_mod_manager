@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/Frodo45127/rpfm-schemas",
+  "revision": "57a23a849fcaa805ccf3afe743bf46fd14a1a43c",
+  "fetched_at": "2026-10-03T08:53:13.429562+08:00",
+  "games": {
+    "wh3": {
+      "file": "schema_wh3.ron.gz",
+      "source_url": "https://raw.githubusercontent.com/Frodo45127/rpfm-schemas/57a23a849fcaa805ccf3afe743bf46fd14a1a43c/schema_wh3.ron",
+      "sha256": "f5fed7eb28deee26405643b37b8d2d2f77b1b2b95b804169edceef501351a83a",
+      "table_count": 1743
+    }
+  }
+}

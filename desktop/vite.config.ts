@@ -45,6 +45,15 @@ export default defineConfig({
         entry: "electron/main.ts",
         vite: { plugins: [esmShim()], build: electronBuild },
       },
+      {
+        // .mjs so it runs as ESM from app.asar.unpacked, where no package.json sets "type".
+        entry: "electron/units-worker.ts",
+        onstart() {},
+        vite: {
+          plugins: [esmShim()],
+          build: { ...electronBuild, lib: { entry: "electron/units-worker.ts", fileName: () => "units-worker.mjs" } },
+        },
+      },
     ]),
     renderer(),
   ],

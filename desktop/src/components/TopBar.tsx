@@ -4,14 +4,14 @@ import { useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import { LanguageToggle } from "./LanguageToggle";
 import SteamStatusHint from "./SteamStatusHint";
-import { Gamepad2, ChevronDown, Play, Loader2, Settings, Sparkles } from "lucide-react";
+import { Gamepad2, ChevronDown, Play, Loader2, Settings, Sparkles, Layers, BookOpen } from "lucide-react";
 import clsx from "clsx";
 
 export default function TopBar() {
   const t = useT();
   const { games, currentGame, showGameMenu, setShowGameMenu, isLaunching, setIsLaunching, isScanning,
     mods, setMods, setCurrentGame, setPresets, setIsScanning, setFolderPaths,
-    setShowSettingsPage, setShowFeaturesPage, isDirty, markClean, saveCurrentState } = useStore();
+    setShowSettingsPage, setShowFeaturesPage, isDirty, markClean, saveCurrentState, activeView, setActiveView } = useStore();
   const currentGameName = games.find(g => g.id === currentGame)?.name ?? t("topbar.loading");
   const [pendingGame, setPendingGame] = useState<{ id: string; name: string } | null>(null);
   const [showLaunchConfirm, setShowLaunchConfirm] = useState(false);
@@ -97,6 +97,29 @@ export default function TopBar() {
           <Gamepad2 className="w-3.5 h-3.5 text-white" />
         </div>
         <span className="text-sm font-semibold text-morandi-text tracking-tight">{t("topbar.title")}</span>
+        {currentGame === "wh3" && (
+          <nav className="titlebar-no-drag ml-4 flex items-center gap-0.5 rounded-lg bg-morandi-page p-0.5" aria-label={t("topbar.navLabel")}>
+            {([
+              ["mods", Layers, t("topbar.navMods")],
+              ["encyclopedia", BookOpen, t("topbar.navEncyclopedia")],
+            ] as const).map(([view, Icon, label]) => (
+              <button
+                key={view}
+                onClick={() => setActiveView(view)}
+                aria-current={activeView === view ? "page" : undefined}
+                className={clsx(
+                  "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                  activeView === view
+                    ? "bg-morandi-card text-morandi-text shadow-sm"
+                    : "text-morandi-text-secondary hover:text-morandi-text",
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
       <div className="relative">
         <button onClick={() => setShowGameMenu(!showGameMenu)}

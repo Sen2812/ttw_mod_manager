@@ -56,6 +56,12 @@ const api = {
   forceUpdateAllOutdated: () => ipcRenderer.invoke("force-update-all-outdated"),
   openUrl: (url) => ipcRenderer.invoke("open-url", url),
   openFolder: (targetPath) => ipcRenderer.invoke("open-folder", targetPath),
+  getModUnits: (modName, language) => ipcRenderer.invoke("get-mod-units", modName, language),
+  getUnitEncyclopedia: (language, force) => ipcRenderer.invoke("get-unit-encyclopedia", language, force),
+  getEncyclopediaUnit: (key) => ipcRenderer.invoke("get-encyclopedia-unit", key),
+  // Main already returns a data URL string (TypedArrays do not survive contextBridge reliably).
+  getUnitImage: (scope, imagePath) => ipcRenderer.invoke("get-unit-image", scope, imagePath),
+  releaseModUnits: (modName) => ipcRenderer.invoke("release-mod-units", modName),
   getAppUpdateState: () => ipcRenderer.invoke("get-app-update-state"),
   checkAppUpdate: () => ipcRenderer.invoke("check-app-update"),
   downloadAppUpdate: () => ipcRenderer.invoke("download-app-update"),

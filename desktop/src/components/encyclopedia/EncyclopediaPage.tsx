@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, Loader2, RefreshCw, Search } from "lucide-react";
+import { useI18nStore, useT } from "../../i18n";
+import { useStore } from "../../store";
+import type { EncyclopediaRace, EncyclopediaResult, EncyclopediaUnit, EncyclopediaUnitSummary, Mod } from "../../types";
+import { clearGameImageCache } from "../../hooks/useGameImage";
+import { enabledModsSignature } from "../../utils/enabled-mods-signature";
+import GameImage from "../units/GameImage";
+import RaceGrid from "./RaceGrid";
+import RosterView, { type OriginFilter } from "./RosterView";
+import { ENCYCLOPEDIA_SCOPE, SkinArtContext } from "./skin";
+
+const UNASSIGNED_RACE = "unassigned";
+
+function matches(unit: EncyclopediaUnitSummary, needle: string): boolean {
+  return unit.name.toLowerCase().includes(needle) || unit.key.toLowerCase().includes(needle);
+}
+
+/** Same inputs the worker uses for the encyclopedia session (enabled non-movie packs + order). */
+function encyclopediaModsSignature(mods: Mod[]): string {
+  return enabledModsSignature(mods.filter((mod) => !mod.isMovie));
+}
+
+export default function EncyclopediaPage({ active }: { active: boolean }) {
+  const t = useT();
+  const locale = useI18nStore((s) => s.locale);
+  const enabledModCount = useStore((s) => s.mods.filter((m) => m.isEnabled && !m.isMovie).length);
+  const modsSignature = useStore((s) => encyclopediaModsSignature(s.mods));
+  const [result, setResult] = useState<EncyclopediaResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [raceKey, setRaceKey] = useState<string | null>(null);
+  const [section, setSection] = useState("all");
+  const [origin, setOrigin] = useState<OriginFilter>("all");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedUnit, setSelectedUnit] = useState<EncyclopediaUnit | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [query, setQuery] = useState("");
+  const generation = useRef<number | undefined>(undefined);
+  const requestId = useRef(0);
+  const detailRequestId = useRef(0);
+  const detailCache = useRef(new Map<string, EncyclopediaUnit>());
+  const seenModsSignature = useRef<string | null>(null);
+
+  const load = useCallback(async (force = false) => {
+    const id = ++requestId.current;
+    setLoading(true);
+    try {
+      const next = await window.api.getUnitEncyclopedia(locale, force);
+      if (id !== requestId.current) return;
+      if (next.generation !== generation.current) {
+        clearGameImageCache(ENCYCLOPEDIA_SCOPE);
+        detailCache.current.clear();
+        generation.current = next.generation;
+        setSelectedUnit(null);
+      }
+      setResult(next);
+    } catch (error) {
+      if (id === requestId.current) setResult({ ok: false, error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  }, [locale]);
+
+  // Reload when opened, and whenever the enabled load order changes (profile switch, toggles, reorder).
+  useEffect(() => {
+    if (!active) return;
+    const modsChanged = seenModsSignature.current !== null && seenModsSignature.current !== modsSignature;
+    seenModsSignature.current = modsSignature;
+    if (modsChanged) {
+      setResult(null);
+      setRaceKey(null);
+      setSelectedKey(null);
+      setSelectedUnit(null);
+      setQuery("");
+      clearGameImageCache(ENCYCLOPEDIA_SCOPE);
+      detailCache.current.clear();
+      generation.current = undefined;
+    }
+    void load();
+  }, [active, load, modsSignature]);
+
+  const data = result?.ok ? result.data : undefined;
+  const scale = data?.scale;
+  const races = data?.races ?? [];
+  const race = races.find((r) => r.key === raceKey) ?? null;
+
+  useEffect(() => {
+    if (data && raceKey && !race) setRaceKey(null);
+  }, [data, raceKey, race]);
+
+  // Fetch the full unit only when the detail panel needs it.
+  useEffect(() => {
+    if (!active || !selectedKey) {
+      setSelectedUnit(null);
+      setDetailLoading(false);
+      return;
+    }
+    const cached = detailCache.current.get(selectedKey);
+    if (cached) {
+      setSelectedUnit(cached);
+      setDetailLoading(false);
+      return;
+    }
+    const id = ++detailRequestId.current;
+    setDetailLoading(true);
+    void window.api.getEncyclopediaUnit(selectedKey).then((unit) => {
+      if (id !== detailRequestId.current) return;
+      if (unit) detailCache.current.set(selectedKey, unit);
+      setSelectedUnit(unit);
+      setDetailLoading(false);
+    });
+  }, [active, selectedKey, data?.units]);
+
+  const raceLabel = useCallback((r: EncyclopediaRace) => {
+    if (r.key === UNASSIGNED_RACE) return t("encyclopedia.unassigned");
+    return r.prologue ? t("encyclopedia.prologue", { name: r.name }) : r.name;
+  }, [t]);
+
+  const needle = query.trim().toLowerCase();
+  const raceUnits = useMemo(() => {
+    if (!data || !raceKey) return [];
+    return data.units.filter((u) => u.races.includes(raceKey) && (!needle || matches(u, needle)));
+  }, [data, raceKey, needle]);
+  const filteredRaces = useMemo(
+    () => (needle ? races.filter((r) => raceLabel(r).toLowerCase().includes(needle) || r.key.includes(needle)) : races),
+    [races, needle, raceLabel],
+  );
+  const unitMatches = useMemo(
+    () => (data && needle && !raceKey ? data.units.filter((u) => matches(u, needle)) : []),
+    [data, needle, raceKey],
+  );
+
+  const openRace = (key: string) => {
+    setRaceKey(key);
+    setSection("all");
+    setOrigin("all");
+    setSelectedKey(null);
+    setQuery("");
+  };
+  const openUnit = (unit: EncyclopediaUnitSummary) => {
+    setRaceKey(unit.races[0]);
+    setSection("all");
+    setOrigin("all");
+    setSelectedKey(unit.key);
+    setQuery("");
+  };
+  const back = () => {
+    setRaceKey(null);
+    setQuery("");
+  };
+
+  const errorText = result && !result.ok
+    ? (result.errorCode ? t(`encyclopedia.error.${result.errorCode}`) : result.error ?? t("encyclopedia.error.READ_FAILED"))
+    : null;
+
+  return (
+    <SkinArtContext.Provider value={data?.art ?? {}}>
+      <div className={active ? "wh-enc flex-1 min-h-0 flex flex-col" : "hidden"}>
+        <header className="wh-enc-header shrink-0 flex items-center gap-3 px-5 h-14">
+          {race ? (
+            <button className="wh-enc-btn" onClick={back}>
+              <ChevronLeft className="w-3.5 h-3.5" />
+              {t("encyclopedia.back")}
+            </button>
+          ) : null}
+          {race?.crest && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={race.crest} className="w-9 h-9 object-contain" />}
+          <div className="min-w-0">
+            <h2 className="wh-title text-lg leading-tight truncate">{race ? raceLabel(race) : t("encyclopedia.title")}</h2>
+            <p className="text-[11px] truncate" style={{ color: "var(--wh-ink-dim)" }}>
+              {data
+                ? t("encyclopedia.summary", { mods: result?.modCount ?? 0, units: data.units.length, races: races.length })
+                : t("encyclopedia.subtitle")}
+            </p>
+          </div>
+          <div className="flex-1" />
+          <div className="relative w-[280px]">
+            <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 opacity-50" />
+            <input
+              className="wh-input pl-7"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={race ? t("encyclopedia.searchUnits") : t("encyclopedia.searchAll")}
+              disabled={!data}
+            />
+          </div>
+          <button className="wh-enc-btn" onClick={() => void load(true)} disabled={loading} title={t("encyclopedia.refreshHint")}>
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            {t("encyclopedia.refresh")}
+          </button>
+        </header>
+
+        {!data && !errorText && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: "var(--wh-ink-dim)" }}>
+            <Loader2 className="w-7 h-7 animate-spin" style={{ color: "var(--wh-gold)" }} />
+            <span className="text-sm">{t("encyclopedia.loading", { n: enabledModCount })}</span>
+            <span className="text-xs opacity-70">{t("encyclopedia.loadingHint")}</span>
+          </div>
+        )}
+        {errorText && !data && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3">
+            <p className="text-sm" style={{ color: "#d6a08f" }}>{errorText}</p>
+            <button className="wh-enc-btn" onClick={() => void load(true)}>{t("encyclopedia.retry")}</button>
+          </div>
+        )}
+
+        {data && !race && (
+          <RaceGrid races={filteredRaces} unitMatches={unitMatches} raceLabel={raceLabel} onSelectRace={openRace} onSelectUnit={openUnit} />
+        )}
+        {data && race && scale && (
+          <RosterView
+            units={raceUnits}
+            section={section}
+            onSectionChange={setSection}
+            origin={origin}
+            onOriginChange={setOrigin}
+            selectedKey={selectedKey}
+            onSelect={setSelectedKey}
+            selectedUnit={selectedUnit}
+            detailLoading={detailLoading}
+            scale={scale}
+          />
+        )}
+      </div>
+    </SkinArtContext.Provider>
+  );
+}

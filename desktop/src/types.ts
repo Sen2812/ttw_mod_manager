@@ -1,3 +1,50 @@
+import type { UnitInfo } from "@core/units/unit-catalogue";
+import type {
+  EncyclopediaRace,
+  EncyclopediaSkinArt,
+  EncyclopediaStatScale,
+  EncyclopediaUnit,
+  EncyclopediaUnitSummary,
+} from "@core/units/encyclopedia";
+
+export type { UnitInfo, EncyclopediaRace, EncyclopediaSkinArt, EncyclopediaStatScale, EncyclopediaUnit, EncyclopediaUnitSummary };
+
+export type UnitDataErrorCode = "UNSUPPORTED_GAME" | "NO_GAME_PATH" | "MOD_NOT_FOUND" | "READ_FAILED";
+
+export interface ModUnitsResult {
+  ok: boolean;
+  error?: string;
+  errorCode?: UnitDataErrorCode;
+  units: UnitInfo[];
+  warnings: string[];
+}
+
+/** Roster payload from the main process: summaries + precomputed bar scale. */
+export interface EncyclopediaData {
+  races: EncyclopediaRace[];
+  units: EncyclopediaUnitSummary[];
+  scale: EncyclopediaStatScale;
+  art: Partial<Record<EncyclopediaSkinArt, string>>;
+  sources: string[];
+  warnings: string[];
+}
+
+export interface EncyclopediaResult {
+  ok: boolean;
+  error?: string;
+  errorCode?: UnitDataErrorCode;
+  data?: EncyclopediaData;
+  /** Changes on every rebuild, so cached art can be dropped. */
+  generation?: number;
+  modCount?: number;
+}
+
+/** PNG/JPEG bytes from a ui pack (main ↔ worker). Preload turns these into data URLs. */
+export interface UnitImageBytes {
+  mime: string;
+  data: Uint8Array;
+}
+
 export interface Mod {
   name: string; humanName: string; path: string; workshopId: string;
   isEnabled: boolean; loadOrder?: number; author: string; imgPath: string;
@@ -298,6 +345,13 @@ declare global {
       // External links / folders
       openUrl: (url: string) => Promise<{ ok: boolean; error?: string }>;
       openFolder: (targetPath: string) => Promise<{ ok: boolean; error?: string }>;
+      // Mod unit preview (Warhammer III)
+      getModUnits: (modName: string, language: string) => Promise<ModUnitsResult>;
+      getUnitEncyclopedia: (language: string, force?: boolean) => Promise<EncyclopediaResult>;
+      getEncyclopediaUnit: (key: string) => Promise<EncyclopediaUnit | null>;
+      /** `scope` is `mod:<name>` for the mod preview or `encyclopedia`. Returns a data URL. */
+      getUnitImage: (scope: string, imagePath: string) => Promise<string | null>;
+      releaseModUnits: (modName: string) => Promise<{ ok: boolean }>;
       getAppUpdateState: () => Promise<AppUpdateState>;
       checkAppUpdate: () => Promise<AppUpdateState>;
       downloadAppUpdate: () => Promise<AppUpdateState>;

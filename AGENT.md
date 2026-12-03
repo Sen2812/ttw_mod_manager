@@ -132,6 +132,15 @@ React (renderer)  ←window.api→  preload.cjs  ←IPC→  main.ts  →  ModMan
 | `compat/` | `overwrite-detector.ts` | 启用 mod 间文件覆盖分析 |
 | `launcher/` | `used-mods.ts`, `launcher-sync.ts` | 写 `used_mods.txt`、同步 CA Launcher |
 | `pack-file/` | `pack-header-reader.ts`, `pack-index-reader.ts` | 读 pack 头与文件索引 |
+| | `pack-reader.ts`, `pack-compression.ts`, `pack-writer.ts` | 读取并解压条目（zstd/LZ4）、原子写 PFH5 pack |
+| `db/` | `schema.ts`, `db-table.ts`, `loc-file.ts` | RPFM schema（`core/resources/schemas/`，MIT）解析、DB 表编解码、.loc 读写 |
+| `units/` | `effective-tables.ts`, `unit-catalogue.ts` | 原版+依赖+MOD 按加载顺序合并 DB，推导单位面板数值（**仅 WH3**，只读） |
+| | `encyclopedia.ts` | 单位百科：原版 + 全部启用 MOD 的最终单位，按种族/分区/兵种归类 |
+
+单位预览（`ModUnitsModal`）与单位百科（`EncyclopediaPage`）共用 main 进程 `unit-preview.ts`：解码在 worker 线程 `units-worker.ts`（vite 第二入口，产物 `dist-electron/units-worker.mjs`，打包时 `asarUnpack`）中进行，按 scope（`mod:<名称>` / `encyclopedia`）缓存会话；立绘/图标经 `get-unit-image(scope, path)` 以 data URL 按需取自 `ui*.pack`。loc 中的 `{{tr:key}}` 引用由 `resolveLocReferences` 展开。百科种族归属（`encyclopedia.ts` 的 `raceOf`，移植自 wyccc `resolve_race`）优先级：专属派系 → 单位名前缀 → 自定义战役权限（非流浪军团） → 军团投票（忽略 `wh2_main_rogue`） → 仅流浪军团许可 → 未分类。百科性能：IPC 只传单位摘要（花名册/搜索），完整单位按 key 再取；启动约 2s 后后台预热；花名册按行虚拟滚动；图片以二进制 + blob URL 传递（不再用 base64 data URL）。
+百科单位面板（`UnitInfoPanel`）上半部是仿原版单位卡；下半部 `UnitDetailTabs` 以标签页展示卡上没有的隐藏数据：体型与机动（`battle_entities` 的体型/质量/身高/半径/步行·奔跑·冲锋速度/击退·硬直免疫/抗穿透，`land_units` 的视野/精准/阵列纵深/可结阵/可散兵）、近战（武器类型/攻击间隔/溅射/冲撞/对建筑倍率/命中效果）、远程（弹种/最小射程/精准加成/散布/初速/爆炸/友伤/对空）、战役与编制（招募回合/粮食/数量上限/战力/重量等级）。数据由 `unit-catalogue.ts` 的 `UnitBody`/`UnitTactics`/`UnitCampaign` 及 `UnitWeapon`/`UnitMissile` 扩展字段提供；每个格子的 tooltip 带 DB 字段名。同组图标不全时整组不显示图标。美术规则见 `art-rules.ts`（Arcanum 怪物、凯斯里序章英雄、队长、变体兄弟图）。schema 目录打包时走 `extraResources/schemas`。真实数据测试用环境变量 `WH3_DATA_DIR`（`<游戏>/data`）、`WH3_WORKSHOP_DIR`。
+
+前台视图：`store.activeView`（`mods` / `encyclopedia`）由 `TopBar` 的分段导航切换（仅 WH3），`App` 内嵌渲染，不用弹窗；百科页懒加载，访问过后保持挂载。
 
 ## Desktop 组件地图
 

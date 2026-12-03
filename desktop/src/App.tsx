@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import clsx from "clsx";
 import { useStore } from "./store";
-import { useT } from "./i18n";
+import { useI18nStore, useT } from "./i18n";
 import TopBar from "./components/TopBar";
 import Sidebar from "./components/Sidebar";
 import ModList from "./components/ModList";
@@ -13,6 +14,9 @@ import ModUpdateModal from "./components/ModUpdateModal";
 import ConfirmDialog from "./components/ConfirmDialog";
 import AppUpdateDialog from "./components/AppUpdateDialog";
 import type { BootstrapResponse, Mod, ModsUpdatedPayload } from "./types";
+import { enabledModsSignature } from "./utils/enabled-mods-signature";
+
+const EncyclopediaPage = lazy(() => import("./components/encyclopedia/EncyclopediaPage"));
 
 function applyModsPayload(
   payload: { mods?: Mod[]; subscribedWorkshopIds?: string[] },
@@ -56,6 +60,24 @@ function ApiMissingScreen() {
 function AppShell() {
   const t = useT();
   const { setMods, setPresets, setGames, setCurrentGame, setFolderPaths, setIsScanning, saveCurrentState } = useStore();
+  const showEncyclopedia = useStore((s) => s.activeView === "encyclopedia" && s.currentGame === "wh3");
+  const currentGame = useStore((s) => s.currentGame);
+  const modsReady = useStore((s) => s.mods.length > 0);
+  const encyclopediaModsSignature = useStore((s) =>
+    enabledModsSignature(s.mods.filter((m) => !m.isMovie)),
+  );
+  const locale = useI18nStore((s) => s.locale);
+  const [encyclopediaVisited, setEncyclopediaVisited] = useState(false);
+  useEffect(() => { if (showEncyclopedia) setEncyclopediaVisited(true); }, [showEncyclopedia]);
+  useEffect(() => { if (currentGame !== "wh3") setEncyclopediaVisited(false); }, [currentGame]);
+  // Warm the encyclopedia worker after bootstrap / profile changes so the next open is often a cache hit.
+  useEffect(() => {
+    if (currentGame !== "wh3" || !modsReady) return;
+    const timer = window.setTimeout(() => {
+      void window.api.getUnitEncyclopedia(locale).catch(() => undefined);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [currentGame, modsReady, locale, encyclopediaModsSignature]);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
 
@@ -121,10 +143,16 @@ function AppShell() {
   return (
     <div className="h-screen flex flex-col">
       <TopBar />
-      <div className="flex-1 flex overflow-hidden">
+      {/* The mod list stays mounted so its scroll position and filters survive a visit to the encyclopedia. */}
+      <div className={clsx("flex-1 flex overflow-hidden", showEncyclopedia && "hidden")}>
         <Sidebar />
         <ModList />
       </div>
+      {encyclopediaVisited && (
+        <Suspense fallback={<div className="flex-1 bg-[#0d0b08]" />}>
+          <EncyclopediaPage active={showEncyclopedia} />
+        </Suspense>
+      )}
       <NewPresetModal />
       <SettingsPage />
       <FeaturesPage />

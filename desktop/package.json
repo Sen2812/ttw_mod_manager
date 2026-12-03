@@ -72,6 +72,7 @@
     "asarUnpack": [
       "steamworks/**/*",
       "dist-electron/steam-sub.cjs",
+      "dist-electron/units-worker.mjs",
       "dist-electron/steam_api64.dll"
     ],
     "extraFiles": [
@@ -84,6 +85,10 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "../core/resources/schemas",
+        "to": "schemas"
       }
     ],
     "win": {

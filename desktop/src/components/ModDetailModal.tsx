@@ -1,5 +1,6 @@
 import { useT } from "../i18n";
-import { X, ExternalLink, FolderOpen, Copy, Check, Package, Loader2, Trash2, BookmarkMinus } from "lucide-react";
+import { X, ExternalLink, FolderOpen, Copy, Check, Package, Loader2, Trash2, BookmarkMinus, Swords } from "lucide-react";
+import ModUnitsModal from "./units/ModUnitsModal";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
@@ -25,6 +26,9 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
   const [copied, setCopied] = useState<string | null>(null);
   const [imgError, setImgError] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [unitsOpen, setUnitsOpen] = useState(false);
+  const currentGame = useStore(s => s.currentGame);
+  const canViewUnits = currentGame === "wh3" && !mod.isMovie && !!mod.path;
   const [unsubscribeConfirmOpen, setUnsubscribeConfirmOpen] = useState(false);
   const [unsubscribeError, setUnsubscribeError] = useState<string | null>(null);
   const [unsubscribeBusy, setUnsubscribeBusy] = useState(false);
@@ -298,6 +302,16 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
               <FolderOpen className="w-3.5 h-3.5" />
               {t("moddetail.openFolder")}
             </button>
+            {canViewUnits && (
+              <button
+                onClick={() => setUnitsOpen(true)}
+                className="btn-morandi-ghost text-xs flex items-center gap-1.5"
+                title={t("moddetail.viewUnitsHint")}
+              >
+                <Swords className="w-3.5 h-3.5" />
+                {t("moddetail.viewUnits")}
+              </button>
+            )}
             {canUnsubscribe && (
               <button
                 onClick={() => setUnsubscribeConfirmOpen(true)}
@@ -330,6 +344,8 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
           <p className="px-5 pb-3 text-xs text-morandi-danger">{unsubscribeError}</p>
         )}
       </div>
+
+      {unitsOpen && <ModUnitsModal mod={mod} onClose={() => setUnitsOpen(false)} />}
 
       {canUnsubscribe && (
         <ConfirmDialog

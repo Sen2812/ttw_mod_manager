@@ -52,6 +52,7 @@ import {
 } from "./steam-client";
 import { getSteamClientStatus } from "./steam-status";
 import { isSteamIpcUnavailableError } from "../../core/src/mod-manager/steam-ipc-error";
+import { ENCYCLOPEDIA_SCOPE, UnitPreviewService, modScope } from "./unit-preview";
 import {
   setupAppUpdater,
   getAppUpdateState,
@@ -68,6 +69,31 @@ let dataDir: string; // 数据持久化目录
 let initPromise: Promise<void> | null = null;
 let deferredWorkshopGeneration = 0;
 let appLog: (msg: string) => void = msg => console.log(msg);
+
+/** RPFM schemas ship next to the app: extraResources when packaged, core/resources in dev. */
+function resolveSchemaDir(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, "schemas")
+    : path.resolve(app.getAppPath(), "../core/resources/schemas");
+}
+
+/** Worker threads cannot load from inside app.asar, so the packaged worker is unpacked. */
+function resolveUnitsWorkerPath(): string {
+  const unpacked = path.join(process.resourcesPath, "app.asar.unpacked", "dist-electron", "units-worker.mjs");
+  return app.isPackaged && fs.existsSync(unpacked) ? unpacked : path.join(__dirname, "units-worker.mjs");
+}
+
+const unitPreview = new UnitPreviewService({
+  gameId: () => mm?.config?.currentGame,
+  dataFolder: () => {
+    const paths = mm?.folderPaths;
+    return paths?.dataFolder ?? (paths?.gamePath ? path.join(paths.gamePath, "data") : undefined);
+  },
+  mods: () => mm?.getMods() ?? [],
+  schemaDir: resolveSchemaDir,
+  workerPath: resolveUnitsWorkerPath,
+  log: (message) => appLog(message),
+});
 let hasUnsavedChanges = false; // 追踪未保存的更改
 // 关闭确认：主进程等待渲染进程返回决定（save / discard / cancel）
 let pendingCloseDecision: ((choice: "save" | "discard" | "cancel") => void) | null = null;
@@ -1466,6 +1492,8 @@ function registerIpc() {
     await ensureInit();
     try {
       mm.applyPreset(n);
+      // Drop the previous profile's unit session so the encyclopedia cannot keep serving old packs.
+      unitPreview.release(ENCYCLOPEDIA_SCOPE);
       return mm.getMods();
     } catch (e: any) {
       return { error: e.message };
@@ -1573,6 +1601,25 @@ function registerIpc() {
   });
 
   // 在系统文件资源管理器中打开文件夹（并选中指定文件）
+  // Mod unit preview (WH3): decode units from the mod pack; art is fetched lazily.
+  ipcMain.handle("get-mod-units", async (_e, modName: string, language: string) => {
+    await ensureInit();
+    return unitPreview.load(modName, language);
+  });
+  ipcMain.handle("get-unit-encyclopedia", async (_e, language: string, force?: boolean) => {
+    await ensureInit();
+    return unitPreview.encyclopedia(language, !!force);
+  });
+  ipcMain.handle("get-encyclopedia-unit", async (_e, key: string) => {
+    await ensureInit();
+    return unitPreview.encyclopediaUnit(String(key ?? ""));
+  });
+  ipcMain.handle("get-unit-image", (_e, scope: string, imagePath: string) => unitPreview.image(scope, imagePath));
+  ipcMain.handle("release-mod-units", (_e, modName: string) => {
+    unitPreview.release(modScope(modName));
+    return { ok: true };
+  });
+
   // 传入文件路径时，会用 showItemInFolder 选中该文件；传入文件夹时用 openPath 打开
   ipcMain.handle("open-folder", async (_e, targetPath: string) => {
     try {
@@ -1946,5 +1993,6 @@ app.whenReady().then(async () => {
 app.on("window-all-closed", () => {
   stopCrashWatch();
   stopSubscriptionSync();
+  unitPreview.dispose();
   if (process.platform !== "darwin") app.quit();
 });
