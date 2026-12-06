@@ -40,6 +40,8 @@ export interface UnitAttribute {
   name: string;
   /** Tooltip text; may contain game markup such as `[[b]]`. */
   description: string;
+  /** Passive icon on the unit card: `ui/battle ui/ability_icons/<key>.png`, "" when missing. */
+  icon: string;
 }
 
 export interface UnitWeapon {
@@ -70,6 +72,7 @@ export interface UnitMissile {
   apDamage: number;
   range: number;
   reloadSeconds: number;
+  /** Pellets / fragments spawned by one shot (`projectile_number`). */
   projectileCount: number;
   shotsPerVolley: number;
   ammo: number;
@@ -91,6 +94,15 @@ export interface UnitMissile {
   ignition: number;
   canDamageAllies: boolean;
   canTargetAirborne: boolean;
+  canBounce: boolean;
+  /** `projectile_penetration` key (`very_low`, `high_magic`, ...). */
+  penetration: string;
+  /** Max models one projectile can pass through; `-1` = unlimited. */
+  penetrationMax: number;
+  /** Size that stops the projectile (`small` / `medium` / `large`), "" when none. */
+  penetrationSizeCap: string;
+  /** Metres; `≤ 0` means the projectile has no shockwave. */
+  shockwaveRadius: number;
   /** Area damage on impact, when the projectile detonates. */
   explosion: { damage: number; apDamage: number; radius: number; kind: string } | null;
 }
@@ -152,6 +164,19 @@ export interface UnitCampaign {
   highThreat: boolean;
 }
 
+/**
+ * Lord / hero mount variant. The game stores each mount as its own main_units row;
+ * the on-screen mount name lives on the mount ancillary that points at that unit.
+ */
+export interface UnitMount {
+  /** land_units.mount key (battle mount), "" when unset. */
+  key: string;
+  /** Localised ancillary name ("Chariot of the Gods", ...). */
+  name: string;
+  /** ancillaries.key that provides this unit as `provided_bodyguard_unit`. */
+  ancillaryKey: string;
+}
+
 export interface UnitInfo {
   /** main_units.unit */
   key: string;
@@ -180,9 +205,12 @@ export interface UnitInfo {
     armour: number;
     armourKey: string;
     morale: number;
-    /** Top (charge) speed as the unit card shows it. */
+    /** Panel speed: `run_speed` / `fly_speed` × 10, matching the in-game unit card. */
     speed: number;
+    /** Same scale as `speed`; kept for the detailed movement tab. */
     runSpeed: number;
+    /** Charge / flying-charge speed × 10; shown only in detailed data, not on the main card. */
+    chargeSpeed: number;
     meleeAttack: number;
     meleeDefence: number;
     chargeBonus: number;
@@ -193,6 +221,8 @@ export interface UnitInfo {
   };
   melee: UnitWeapon | null;
   missile: UnitMissile | null;
+  /** Set for character mount variants (ancillary category `mount`); null for foot / regular units. */
+  mount: UnitMount | null;
   body: UnitBody | null;
   tactics: UnitTactics;
   campaign: UnitCampaign;
@@ -250,6 +280,9 @@ const NEEDED_TABLES = [
   "land_units_to_unit_abilites_junctions_tables",
   "unit_abilities_tables",
   "units_custom_battle_permissions_tables",
+  /** Mount ancillaries map character unit keys → localised mount names. */
+  "ancillaries_tables",
+  "projectile_penetration_junctions_tables",
 ];
 
 const VANILLA_DB_PACKS = ["db.pack"];
@@ -334,7 +367,10 @@ function missileOf(effective: EffectiveRows, land: Values, text: (...keys: strin
   if (!projectile) return null;
   const explosionRow = rowOf(effective, "projectiles_explosions_tables", str(projectile.explosion_type))?.values;
   const explosion =
-    explosionRow && (num(explosionRow.detonation_damage) > 0 || num(explosionRow.detonation_damage_ap) > 0)
+    explosionRow &&
+    (num(explosionRow.detonation_damage) > 0 ||
+      num(explosionRow.detonation_damage_ap) > 0 ||
+      num(explosionRow.detonation_radius) > 0)
       ? {
           damage: round(num(explosionRow.detonation_damage)),
           apDamage: round(num(explosionRow.detonation_damage_ap)),
@@ -343,6 +379,9 @@ function missileOf(effective: EffectiveRows, land: Values, text: (...keys: strin
         }
       : null;
   const shotType = str(projectile.shot_type);
+  const penetration = str(projectile.projectile_penetration);
+  const penRow = penetration ? rowOf(effective, "projectile_penetration_junctions_tables", penetration)?.values : undefined;
+  const shockwave = round(num(projectile.shockwave_radius), 1);
   return {
     damage: num(projectile.damage),
     apDamage: num(projectile.ap_damage),
@@ -366,6 +405,11 @@ function missileOf(effective: EffectiveRows, land: Values, text: (...keys: strin
     ignition: round(num(projectile.ignition_amount), 1),
     canDamageAllies: projectile.can_damage_allies === true,
     canTargetAirborne: projectile.can_target_airborne === true,
+    canBounce: projectile.can_bounce === true,
+    penetration,
+    penetrationMax: penRow ? num(penRow.max_penetration) : 0,
+    penetrationSizeCap: penRow ? str(penRow.entity_size_cap) : "",
+    shockwaveRadius: shockwave > 0 ? shockwave : 0,
     explosion,
   };
 }
@@ -602,6 +646,18 @@ export function buildUnitInfos(
     else abilitiesByLand.set(landKey, [candidate]);
   }
 
+  // Character mount entities: ancillary.category == mount && provided_bodyguard_unit == unit key.
+  const mountByUnit = new Map<string, { ancillaryKey: string; name: string }>();
+  for (const candidate of effective.tables.get("ancillaries_tables")?.values() ?? []) {
+    if (str(candidate.values.category) !== "mount") continue;
+    const unitKey = str(candidate.values.provided_bodyguard_unit);
+    if (!unitKey) continue;
+    const ancillaryKey = str(candidate.values.key);
+    const name = text(`ancillaries_onscreen_name_${ancillaryKey}`);
+    if (!name) continue;
+    mountByUnit.set(unitKey, { ancillaryKey, name });
+  }
+
   const units: UnitInfo[] = [];
   for (const key of unitKeys) {
     const main = mains.get(key);
@@ -626,9 +682,13 @@ export function buildUnitInfos(
     const { count, field } = modelCount(main.values, land);
     const entity = bodyEntity(effective, land);
     const flying = !!entity && num(entity.fly_speed) > 0 && num(entity.run_speed) <= 0;
-    // The in-game card shows the top (charge) speed, scaled x10.
-    const speed = entity ? (flying ? num(entity.flying_charge_speed) || num(entity.fly_speed) : num(entity.charge_speed)) : 0;
+    // In-game unit card speed is run/fly × 10. Charge speed is higher and only used while charging.
     const runSpeed = entity ? (flying ? num(entity.fly_speed) : num(entity.run_speed)) : 0;
+    const chargeSpeed = entity
+      ? flying
+        ? num(entity.flying_charge_speed) || num(entity.fly_speed)
+        : num(entity.charge_speed)
+      : 0;
     const health = Math.round((num(land.bonus_hit_points) + num(entity?.hit_points)) * count);
 
     const armourKey = str(land.armour);
@@ -665,9 +725,10 @@ export function buildUnitInfos(
     for (const row of attributesByGroup.get(str(land.attribute_group)) ?? []) {
       const attr = str(row.attribute);
       if (!attr) continue;
-      // Loc text is "Name||Tooltip".
+      // Loc text is "Name||Tooltip". Icons share the battle ability_icons folder with passives.
       const [name, ...rest] = text(`unit_attributes_bullet_text_${attr}`).split("||");
-      attributes.push({ key: attr, name: name || attr, description: rest.join("||") });
+      const icon = images ? images.resolve([`ui/battle ui/ability_icons/${attr}.png`]) : "";
+      attributes.push({ key: attr, name: name || attr, description: rest.join("||"), icon });
     }
 
     const abilities: UnitAbility[] = [];
@@ -693,7 +754,9 @@ export function buildUnitInfos(
       });
     }
 
-    // Icon: the unit card; otherwise the character portrait (portholes -> units), then the minspec art.
+    // Art resolution order matches the game:
+    //   icon     → ui/units/icons/<unit_card> (roster / army card)
+    //   portrait → ui/units/infopics/<unit_card> (tall info art); never prefer square portholes first
     // Variants (blessed, Rise of Ruin, summoned, MP) often ship no art of their own; they reuse their base unit's.
     let resolvedPortrait = "";
     let resolvedIcon = "";
@@ -742,6 +805,8 @@ export function buildUnitInfos(
     }
 
     const caste = str(main.values.caste);
+    const mountAnc = mountByUnit.get(key);
+    const mountKey = str(land.mount);
     units.push({
       key,
       landUnit: landKey,
@@ -765,8 +830,9 @@ export function buildUnitInfos(
         armour: num(armourRow?.armour_value),
         armourKey,
         morale: num(land.morale),
-        speed: round(speed * 10),
+        speed: round(runSpeed * 10),
         runSpeed: round(runSpeed * 10),
+        chargeSpeed: round(chargeSpeed * 10),
         meleeAttack: num(land.melee_attack),
         meleeDefence: num(land.melee_defence),
         chargeBonus: num(land.charge_bonus),
@@ -783,6 +849,9 @@ export function buildUnitInfos(
       },
       melee: meleeOf(effective, land, text),
       missile: missileOf(effective, land, text),
+      mount: mountAnc
+        ? { key: mountKey, name: mountAnc.name, ancillaryKey: mountAnc.ancillaryKey }
+        : null,
       body: bodyOf(entity, land),
       tactics: tacticsOf(land),
       campaign: campaignOf(main.values),
@@ -796,7 +865,12 @@ export function buildUnitInfos(
   }
 
   units.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-  // Resolve ability icons last (cheap, only for the units we kept).
-  if (images) for (const unit of units) for (const ability of unit.abilities) if (ability.icon && !images.has(ability.icon)) ability.icon = "";
+  // Drop icon paths that were not actually present in the indexed packs.
+  if (images) {
+    for (const unit of units) {
+      for (const ability of unit.abilities) if (ability.icon && !images.has(ability.icon)) ability.icon = "";
+      for (const attribute of unit.attributes) if (attribute.icon && !images.has(attribute.icon)) attribute.icon = "";
+    }
+  }
   return units;
 }

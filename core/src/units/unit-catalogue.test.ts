@@ -187,8 +187,9 @@ describe("unit catalogue", () => {
       expect(created.name).toBe("Mod Unit");
       expect(created.modelCount).toBe(40);
       expect(created.stats.health).toBe(70 * 40);
-      expect(created.stats.speed).toBe(60);
+      expect(created.stats.speed).toBe(50);
       expect(created.stats.runSpeed).toBe(50);
+      expect(created.stats.chargeSpeed).toBe(60);
       expect(created.stats.armour).toBe(30);
       expect(created.missile).toMatchObject({ damage: 12, apDamage: 30, range: 150, ammo: 24 });
       expect(created.melee).toMatchObject({ damage: 20, apDamage: 8 });

@@ -1,5 +1,14 @@
 /**
- * Portrait rules for units whose art the game names after something other than the unit key.
+ * Portrait / unit-card art path rules.
+ *
+ * Vanilla paths the encyclopedia uses (pack-relative, lower-case folders):
+ * - Roster card (60×130): `ui/units/icons/<unit_variants.unit_card>.png`
+ * - Info panel tall art:  `ui/units/infopics/<unit_variants.unit_card>.png`
+ * - Category glyph:       `ui/common ui/unit_category_icons/<ui_unit_groupings.icon>.png`
+ * - Ability icon:         `ui/battle ui/ability_icons/<unit_abilities.icon_name>.png`
+ * - Stat / chrome icons:  `ui/skins/default/icon_stat_*.png`, frames, bars
+ * - Character fallback:   `ui/portraits/portholes|units/...` then `ui/units/minspec_portholes/`
+ *
  * Each rule only adds candidates; a unit keeps its own art whenever it has any.
  */
 

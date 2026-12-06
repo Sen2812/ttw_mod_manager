@@ -1,9 +1,10 @@
+import { useCallback, useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "../../i18n";
 import type { EncyclopediaRace, EncyclopediaUnitSummary } from "../../types";
 import GameImage from "../units/GameImage";
-import { ENCYCLOPEDIA_SCOPE } from "./skin";
-import UnitTile from "./UnitTile";
+import { ENCYCLOPEDIA_SCOPE, useSkinUrl } from "./skin";
+import UnitTile, { type UnitCardFrames } from "./UnitTile";
 
 interface RaceGridProps {
   races: EncyclopediaRace[];
@@ -18,6 +19,20 @@ const MAX_UNIT_MATCHES = 120;
 
 export default function RaceGrid({ races, unitMatches, raceLabel, onSelectRace, onSelectUnit }: RaceGridProps) {
   const t = useT();
+  const framePlain = useSkinUrl("unit_card_frame_plain");
+  const frameHover = useSkinUrl("unit_card_hover");
+  const frameSelected = useSkinUrl("unit_card_selected");
+  const cardFrames = useMemo<UnitCardFrames>(
+    () => ({ plain: framePlain, hover: frameHover, selected: frameSelected }),
+    [framePlain, frameHover, frameSelected],
+  );
+  const handleSelect = useCallback(
+    (key: string) => {
+      const unit = unitMatches.find((entry) => entry.key === key);
+      if (unit) onSelectUnit(unit);
+    },
+    [onSelectUnit, unitMatches],
+  );
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
       <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(420px, 1fr))" }}>
@@ -54,7 +69,7 @@ export default function RaceGrid({ races, unitMatches, raceLabel, onSelectRace, 
           </h3>
           <div className="flex flex-wrap gap-3">
             {unitMatches.slice(0, MAX_UNIT_MATCHES).map((unit) => (
-              <UnitTile key={unit.key} unit={unit} selected={false} onSelect={() => onSelectUnit(unit)} />
+              <UnitTile key={unit.key} unit={unit} selected={false} onSelect={handleSelect} frames={cardFrames} />
             ))}
           </div>
         </section>

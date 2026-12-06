@@ -13,7 +13,11 @@ import { ENCYCLOPEDIA_SCOPE, SkinArtContext } from "./skin";
 const UNASSIGNED_RACE = "unassigned";
 
 function matches(unit: EncyclopediaUnitSummary, needle: string): boolean {
-  return unit.name.toLowerCase().includes(needle) || unit.key.toLowerCase().includes(needle);
+  return (
+    unit.name.toLowerCase().includes(needle) ||
+    unit.key.toLowerCase().includes(needle) ||
+    (unit.mountName ? unit.mountName.toLowerCase().includes(needle) : false)
+  );
 }
 
 /** Same inputs the worker uses for the encyclopedia session (enabled non-movie packs + order). */
@@ -81,6 +85,7 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
 
   const data = result?.ok ? result.data : undefined;
   const scale = data?.scale;
+  const tooltips = data?.tooltips ?? {};
   const races = data?.races ?? [];
   const race = races.find((r) => r.key === raceKey) ?? null;
 
@@ -218,6 +223,7 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
             selectedUnit={selectedUnit}
             detailLoading={detailLoading}
             scale={scale}
+            tooltips={tooltips}
           />
         )}
       </div>

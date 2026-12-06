@@ -49,26 +49,33 @@ function enumLabel(t: TFunc, prefix: string, key: string): string {
 }
 
 function bodyTab(unit: EncyclopediaUnit, t: TFunc): { groups: Group[]; tags: Tag[] } {
-  const { body, tactics, stats } = unit;
+  const { body, tactics, stats, mount } = unit;
   const groups: Group[] = [];
   if (body) {
+    const buildCells: Cell[] = [
+      { label: t("encyclopedia.d.entityType"), value: enumLabel(t, "encyclopedia.entity", body.entityType), field: "battle_entities_tables.type" },
+      { label: t("encyclopedia.d.size"), value: enumLabel(t, "encyclopedia.size", body.size), field: "battle_entities_tables.size" },
+      { label: t("encyclopedia.d.mass"), value: fmt(body.mass), field: "battle_entities_tables.mass", icon: "icon_stat_mass" },
+      { label: t("encyclopedia.d.healthPerModel"), value: fmt(body.healthPerModel), field: "battle_entities_tables.hit_points + land_units_tables.bonus_hit_points" },
+      { label: t("encyclopedia.d.height"), value: `${fmt(body.height, 1)} m`, field: "battle_entities_tables.height" },
+      { label: t("encyclopedia.d.radius"), value: `${fmt(body.radius, 2)} m`, field: "battle_entities_tables.radius" },
+    ];
+    if (mount) {
+      buildCells.unshift(
+        { label: t("encyclopedia.d.mount"), value: mount.name, field: "ancillaries_tables.provided_bodyguard_unit" },
+        { label: t("encyclopedia.d.mountKey"), value: mount.key || DASH, field: "land_units_tables.mount" },
+      );
+    }
     groups.push({
       title: t("encyclopedia.d.sec.build"),
-      cells: [
-        { label: t("encyclopedia.d.entityType"), value: enumLabel(t, "encyclopedia.entity", body.entityType), field: "battle_entities_tables.type" },
-        { label: t("encyclopedia.d.size"), value: enumLabel(t, "encyclopedia.size", body.size), field: "battle_entities_tables.size" },
-        { label: t("encyclopedia.d.mass"), value: fmt(body.mass), field: "battle_entities_tables.mass", icon: "icon_stat_mass" },
-        { label: t("encyclopedia.d.healthPerModel"), value: fmt(body.healthPerModel), field: "battle_entities_tables.hit_points + land_units_tables.bonus_hit_points" },
-        { label: t("encyclopedia.d.height"), value: `${fmt(body.height, 1)} m`, field: "battle_entities_tables.height" },
-        { label: t("encyclopedia.d.radius"), value: `${fmt(body.radius, 2)} m`, field: "battle_entities_tables.radius" },
-      ],
+      cells: buildCells,
     });
     groups.push({
       title: t("encyclopedia.d.sec.move"),
       cells: [
         { label: t("encyclopedia.d.walk"), value: fmt(body.walkSpeed), field: "battle_entities_tables.walk_speed ×10" },
-        { label: stats.flying ? t("encyclopedia.d.fly") : t("encyclopedia.d.run"), value: fmt(stats.runSpeed), field: "battle_entities_tables.run_speed ×10" },
-        { label: t("encyclopedia.d.charge"), value: fmt(stats.speed), field: "battle_entities_tables.charge_speed ×10" },
+        { label: stats.flying ? t("encyclopedia.d.fly") : t("encyclopedia.d.run"), value: fmt(stats.runSpeed), field: "battle_entities_tables.run_speed / fly_speed ×10" },
+        { label: t("encyclopedia.d.charge"), value: fmt(stats.chargeSpeed), field: "battle_entities_tables.charge_speed / flying_charge_speed ×10" },
         { label: t("encyclopedia.d.acceleration"), value: fmt(body.acceleration, 1), field: "battle_entities_tables.acceleration" },
         { label: t("encyclopedia.d.turn"), value: `${fmt(body.turnSpeed)}°/s`, field: "battle_entities_tables.turn_speed" },
       ],
@@ -187,14 +194,34 @@ function missileTab(unit: EncyclopediaUnit, t: TFunc): { groups: Group[]; tags: 
     },
   ];
   const damage: Cell[] = [
+    { label: t("encyclopedia.missile.perShot"), value: fmt(m.damage + m.apDamage), icon: "icon_stat_ranged_damage" },
     { label: t("encyclopedia.d.baseDamage"), value: fmt(m.damage), field: "projectiles_tables.damage", icon: "icon_stat_ranged_damage_base" },
     { label: t("encyclopedia.d.apDamage"), value: fmt(m.apDamage), field: "projectiles_tables.ap_damage", icon: "modifier_icon_armour_piercing_ranged" },
-    { label: t("encyclopedia.d.totalDamage"), value: fmt(m.damage + m.apDamage), icon: "icon_stat_ranged_damage" },
   ];
   if (m.bonusVsInfantry > 0) damage.push({ label: t("encyclopedia.d.vsInfantry"), value: `+${fmt(m.bonusVsInfantry)}`, field: "projectiles_tables.bonus_v_infantry", icon: "modifier_icon_bonus_vs_infantry" });
   if (m.bonusVsLarge > 0) damage.push({ label: t("encyclopedia.d.vsLarge"), value: `+${fmt(m.bonusVsLarge)}`, field: "projectiles_tables.bonus_v_large", icon: "modifier_icon_bonus_vs_large" });
   damage.push({ label: t("encyclopedia.d.vsBuilding"), value: `×${fmt(m.buildingDamage, 2)}`, field: "projectiles_tables.building_damage_multiplier" });
   groups.push({ title: t("encyclopedia.d.sec.damage"), cells: damage });
+
+  const penetrationValue =
+    !m.penetration
+      ? t("encyclopedia.d.none")
+      : m.penetrationMax < 0
+        ? t("encyclopedia.missile.penetrationUnlimited")
+        : m.penetrationSizeCap
+          ? t("encyclopedia.missile.penetrationDetail", { n: m.penetrationMax, size: enumLabel(t, "encyclopedia.size", m.penetrationSizeCap) })
+          : t("encyclopedia.missile.penetrationModels", { n: m.penetrationMax });
+  groups.push({
+    title: t("encyclopedia.missile.penetration"),
+    cells: [
+      { label: t("encyclopedia.missile.penetration"), value: penetrationValue, field: "projectiles_tables.projectile_penetration" },
+      { label: t("encyclopedia.missile.penetrationKey"), value: m.penetration || DASH, field: "projectile_penetration_junctions_tables.key" },
+      ...(m.shockwaveRadius > 0
+        ? [{ label: t("encyclopedia.missile.shockwave"), value: `${fmt(m.shockwaveRadius, 1)} m`, field: "projectiles_tables.shockwave_radius" }]
+        : []),
+    ],
+  });
+
   if (m.explosion) {
     groups.push({
       title: t("encyclopedia.d.sec.explosion"),
@@ -209,6 +236,7 @@ function missileTab(unit: EncyclopediaUnit, t: TFunc): { groups: Group[]; tags: 
   const tags: Tag[] = [];
   if (m.magical) tags.push({ label: t("encyclopedia.d.magical"), hint: "projectiles_tables.is_magical", icon: "modifier_icon_magical" });
   if (m.ignition > 0) tags.push({ label: t("encyclopedia.d.flaming"), hint: "projectiles_tables.ignition_amount", icon: "modifier_icon_flaming" });
+  if (m.canBounce) tags.push({ label: t("encyclopedia.missile.bounce"), hint: "projectiles_tables.can_bounce" });
   return { groups, tags };
 }
 
@@ -284,8 +312,8 @@ export default function UnitDetailTabs({ unit }: { unit: EncyclopediaUnit }) {
 
   return (
     <section aria-label={t("encyclopedia.d.title")}>
-      <h4 className="wh-title text-xs mb-1.5">{t("encyclopedia.d.title")}</h4>
-      <div className="flex items-center gap-1 mb-3 overflow-x-auto" role="tablist">
+      <h4 className="wh-enc-section-label">{t("encyclopedia.d.title")}</h4>
+      <div className="flex items-center gap-1 mb-4 overflow-x-auto" role="tablist">
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -304,9 +332,9 @@ export default function UnitDetailTabs({ unit }: { unit: EncyclopediaUnit }) {
           // Icons only when the whole group has them, so the cells of one block stay aligned.
           const showIcons = group.cells.every((cell) => cell.icon);
           return (
-            <div key={group.title} className="mb-3">
+            <div key={group.title} className="mb-4">
               <h5 className="wh-enc-group">{group.title}</h5>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1">
                 {group.cells.map((cell) => (
                   <CellView key={cell.label} cell={cell} showIcon={showIcons} />
                 ))}
@@ -315,7 +343,7 @@ export default function UnitDetailTabs({ unit }: { unit: EncyclopediaUnit }) {
           );
         })}
       {tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 pt-1">
           {tags.map((tag) => (
             <span key={tag.label} className="wh-chip inline-flex items-center gap-1" title={tag.hint}>
               {tag.icon && <SkinIcon name={tag.icon} className="w-4 h-4" />}

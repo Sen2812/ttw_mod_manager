@@ -12,6 +12,7 @@ import {
   type EncyclopediaRace,
   type EncyclopediaSkinArt,
   type EncyclopediaStatScale,
+  type EncyclopediaStatTooltips,
   type EncyclopediaUnit,
   type EncyclopediaUnitSummary,
   type Mod,
@@ -34,6 +35,7 @@ export interface EncyclopediaData {
   races: EncyclopediaRace[];
   units: EncyclopediaUnitSummary[];
   scale: EncyclopediaStatScale;
+  tooltips: EncyclopediaStatTooltips;
   art: Partial<Record<EncyclopediaSkinArt, string>>;
   sources: string[];
   warnings: string[];
@@ -215,15 +217,15 @@ export class UnitPreviewService {
   }
 
   /**
-   * Art as a data URL string. Encoded here (not in the page) so nothing TypedArray-shaped
-   * has to cross `contextBridge` — that path was dropping/corrupting unit card images.
+   * Raw image bytes for preload to turn into a blob URL.
+   * Avoids shipping huge base64 data-URL strings across IPC on every roster card.
    */
-  async image(scope: string, imagePath: string): Promise<string | null> {
+  async image(scope: string, imagePath: string): Promise<UnitImageBytes | null> {
     if (!this.sessions.has(scope)) return null;
     try {
       const payload = await this.send<UnitImageBytes | null>({ type: "image", scope, path: imagePath });
       if (!payload?.mime || !payload.data?.byteLength) return null;
-      return `data:${payload.mime};base64,${Buffer.from(payload.data).toString("base64")}`;
+      return { mime: payload.mime, data: payload.data };
     } catch {
       return null;
     }

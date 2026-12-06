@@ -30,6 +30,7 @@ export default function GameImage({ scope, path, alt = "", className, lazy, fall
       alt={alt}
       className={className}
       draggable={false}
+      decoding="async"
       onError={() => setFailed(true)}
     />
   );

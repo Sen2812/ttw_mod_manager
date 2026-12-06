@@ -81,6 +81,7 @@ function handle(request: UnitsWorkerRequest): unknown {
         sources: encyclopedia.sources,
         warnings: encyclopedia.warnings,
         scale: encyclopediaStatScale(encyclopedia.units),
+        tooltips: encyclopedia.tooltips,
         units: encyclopedia.units.map(summarizeEncyclopediaUnit),
       };
     }

@@ -9,7 +9,6 @@ import { SchemaIndex } from "../db/schema";
 import { Candidate, Values } from "./effective-tables";
 import { DEFAULT_IMAGE_PREFIXES, ImageIndex } from "./image-index";
 import { UnitInfo, buildUnitInfos, openCatalogueContext } from "./unit-catalogue";
-
 const SKIN = "ui/skins/default/";
 
 /** Skin art the encyclopedia page draws with (name -> ui path, "" when missing). */
@@ -71,6 +70,10 @@ export const ENCYCLOPEDIA_SKIN_ART = [
   "modifier_icon_bonus_vs_large",
   "modifier_icon_flaming",
   "modifier_icon_magical",
+  "ua_arrow_increase_1",
+  "ua_arrow_decrease_1",
+  "ability_icon_frame_small",
+  "icon_toggle_unit_details",
 ] as const;
 
 export type EncyclopediaSkinArt = (typeof ENCYCLOPEDIA_SKIN_ART)[number];
@@ -121,6 +124,8 @@ export interface EncyclopediaUnit extends UnitInfo {
 export interface EncyclopediaUnitSummary {
   key: string;
   name: string;
+  /** Localised mount name for lord/hero mount variants; "" when on foot or not a character mount. */
+  mountName: string;
   landUnit: string;
   origin: UnitInfo["origin"];
   races: string[];
@@ -137,16 +142,156 @@ export interface EncyclopediaUnitSummary {
   modelCount: number;
 }
 
-/** Values the UI progress bars are scaled against (98th percentile over every unit). */
+/**
+ * Absolute ceilings for UI progress bars (`value / ceiling`, clamped to 100%).
+ * Fixed so bars stay comparable across units / loadouts; not derived from the roster.
+ */
 export type EncyclopediaStatScale = Record<
-  "health" | "armour" | "morale" | "speed" | "meleeAttack" | "meleeDefence" | "weapon" | "charge" | "ammo" | "range" | "missile",
+  | "health"
+  | "healthPerModel"
+  | "modelCount"
+  | "armour"
+  | "morale"
+  | "speed"
+  | "movement"
+  | "meleeAttack"
+  | "meleeDefence"
+  | "weapon"
+  | "charge"
+  | "ammo"
+  | "range"
+  | "missile"
+  | "attackInterval",
   number
 >;
+
+/** Absolute bar ceilings used by the encyclopedia panel and unit cards. */
+export const ENCYCLOPEDIA_STAT_SCALE: EncyclopediaStatScale = {
+  // Unit HP pools and single-entity HP (lords / monsters sit near the top).
+  health: 20_000,
+  healthPerModel: 12_000,
+  // Ultra infantry is ~120; leave headroom for oversized mods.
+  modelCount: 160,
+  armour: 200,
+  morale: 120,
+  speed: 120,
+  // Walk / run / charge share one axis so their bars stay comparable.
+  movement: 140,
+  meleeAttack: 100,
+  meleeDefence: 100,
+  weapon: 200,
+  charge: 100,
+  ammo: 80,
+  range: 450,
+  // Card missile strength: 10-second DPS for one model.
+  missile: 400,
+  // Invert-bar reference: longer intervals fill less of the bar.
+  attackInterval: 6,
+};
+
+/**
+ * Panel tip slots filled from `unit_stat_localisations_tooltip_text_*` when present.
+ * Missing / `n/a` keys stay absent so the UI can fall back to our own copy.
+ */
+export type EncyclopediaStatTipId =
+  | "health"
+  | "recruit"
+  | "upkeep"
+  | "entitySize"
+  | "armour"
+  | "morale"
+  | "walk"
+  | "run"
+  | "chargeSpeed"
+  | "meleeAttack"
+  | "meleeDefence"
+  | "meleeBase"
+  | "meleeAp"
+  | "bonusInfantry"
+  | "bonusLarge"
+  | "attackInterval"
+  | "charge"
+  | "range"
+  | "minRange"
+  | "reload"
+  | "ammo"
+  | "missileBase"
+  | "missileAp"
+  | "explosionBase"
+  | "explosionAp"
+  | "explosionRadius"
+  | "shockwave"
+  | "projectileCount"
+  | "shotsPerVolley"
+  | "burst"
+  | "penetration"
+  | "penetrationMax"
+  | "penetrationSize"
+  | "block";
+
+export type EncyclopediaStatTooltips = Partial<Record<EncyclopediaStatTipId, string>>;
+
+/** Loc suffixes under `unit_stat_localisations_tooltip_text_`, tried in order. */
+const STAT_TIP_LOC_KEYS: Record<EncyclopediaStatTipId, string[]> = {
+  health: ["stat_health"],
+  recruit: [],
+  upkeep: [],
+  entitySize: [],
+  armour: ["stat_armour"],
+  morale: ["stat_morale"],
+  walk: ["scalar_speed"],
+  run: ["scalar_speed"],
+  chargeSpeed: ["scalar_charge_speed", "scalar_speed"],
+  meleeAttack: ["stat_melee_attack"],
+  meleeDefence: ["stat_melee_defence"],
+  meleeBase: ["stat_melee_damage_base", "stat_weapon_damage"],
+  meleeAp: ["stat_melee_damage_ap", "stat_weapon_damage"],
+  bonusInfantry: ["stat_bonus_vs_infantry"],
+  bonusLarge: ["stat_bonus_vs_large"],
+  attackInterval: [],
+  charge: ["stat_charge_bonus"],
+  range: ["scalar_missile_range"],
+  minRange: ["stat_missile_minimum_range"],
+  reload: ["stat_reloading"],
+  ammo: ["stat_ammo"],
+  missileBase: ["scalar_missile_damage_base"],
+  missileAp: ["scalar_missile_damage_ap"],
+  explosionBase: ["scalar_missile_explosion_damage_base"],
+  explosionAp: ["scalar_missile_explosion_damage_ap"],
+  explosionRadius: [],
+  shockwave: [],
+  projectileCount: [],
+  shotsPerVolley: [],
+  burst: [],
+  penetration: [],
+  penetrationMax: [],
+  penetrationSize: [],
+  block: ["stat_missile_block_chance"],
+};
+
+/** Resolve unit-card tip text from the game loc map (language packs already applied). */
+export function encyclopediaStatTooltips(text: (...keys: string[]) => string): EncyclopediaStatTooltips {
+  const out: EncyclopediaStatTooltips = {};
+  for (const [id, keys] of Object.entries(STAT_TIP_LOC_KEYS) as [EncyclopediaStatTipId, string[]][]) {
+    for (const key of keys) {
+      const raw = text(`unit_stat_localisations_tooltip_text_${key}`).trim();
+      if (!raw || /^n\/a$/i.test(raw)) continue;
+      out[id] = raw;
+      break;
+    }
+  }
+  // Lab / debug string also explains projectile penetration for players.
+  const pen = text("lab_settings_localised_tooltip_projectile_penetration").trim();
+  if (pen) out.penetration = pen;
+  return out;
+}
 
 export interface Encyclopedia {
   races: EncyclopediaRace[];
   units: EncyclopediaUnit[];
   art: Partial<Record<EncyclopediaSkinArt, string>>;
+  /** Vanilla (language-pack) tips for the unit info panel rows. */
+  tooltips: EncyclopediaStatTooltips;
   /** Pack names that were read, lowest priority first (db.pack first). */
   sources: string[];
   warnings: string[];
@@ -158,6 +303,7 @@ export function summarizeEncyclopediaUnit(unit: EncyclopediaUnit): EncyclopediaU
   return {
     key: unit.key,
     name: unit.name,
+    mountName: unit.mount?.name ?? "",
     landUnit: unit.landUnit,
     origin: unit.origin,
     races: unit.races,
@@ -180,30 +326,9 @@ export function trimEncyclopediaUnit(unit: EncyclopediaUnit): EncyclopediaUnit {
   return { ...unit, iconCandidates: [], portraitCandidates: [], historicalDescription: "" };
 }
 
-function percentile(values: number[], p: number): number {
-  const sorted = values.filter((value) => value > 0).sort((a, b) => a - b);
-  if (sorted.length === 0) return 1;
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] || 1;
-}
-
-/** Compute the bar scale once in the worker so the renderer does not walk every unit. */
-export function encyclopediaStatScale(units: EncyclopediaUnit[]): EncyclopediaStatScale {
-  const pick = (fn: (unit: EncyclopediaUnit) => number) => percentile(units.map(fn), 0.98);
-  return {
-    health: pick((unit) => unit.stats.health),
-    armour: pick((unit) => unit.stats.armour),
-    morale: pick((unit) => unit.stats.morale),
-    speed: pick((unit) => unit.stats.speed),
-    meleeAttack: pick((unit) => unit.stats.meleeAttack),
-    meleeDefence: pick((unit) => unit.stats.meleeDefence),
-    weapon: pick((unit) => (unit.melee ? unit.melee.damage + unit.melee.apDamage : 0)),
-    charge: pick((unit) => unit.stats.chargeBonus),
-    ammo: pick((unit) => unit.missile?.ammo ?? 0),
-    range: pick((unit) => unit.missile?.range ?? 0),
-    missile: pick((unit) =>
-      unit.missile ? (unit.missile.damage + unit.missile.apDamage) * Math.max(1, unit.missile.projectileCount) : 0,
-    ),
-  };
+/** Bar scale is a fixed absolute ceiling table (units argument kept for call-site stability). */
+export function encyclopediaStatScale(_units?: EncyclopediaUnit[]): EncyclopediaStatScale {
+  return ENCYCLOPEDIA_STAT_SCALE;
 }
 
 export interface BuildEncyclopediaOptions {
@@ -432,6 +557,7 @@ export function buildEncyclopedia(options: BuildEncyclopediaOptions): Encycloped
     races: [...races.values()].sort((a, b) => Number(a.key === UNASSIGNED_RACE) - Number(b.key === UNASSIGNED_RACE) || a.name.localeCompare(b.name)),
     units,
     art,
+    tooltips: encyclopediaStatTooltips(text),
     sources: effective.sources.map((s) => s.name),
     warnings: ctx.warnings,
     images,

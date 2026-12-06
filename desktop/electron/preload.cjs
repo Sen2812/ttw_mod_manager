@@ -59,8 +59,19 @@ const api = {
   getModUnits: (modName, language) => ipcRenderer.invoke("get-mod-units", modName, language),
   getUnitEncyclopedia: (language, force) => ipcRenderer.invoke("get-unit-encyclopedia", language, force),
   getEncyclopediaUnit: (key) => ipcRenderer.invoke("get-encyclopedia-unit", key),
-  // Main already returns a data URL string (TypedArrays do not survive contextBridge reliably).
-  getUnitImage: (scope, imagePath) => ipcRenderer.invoke("get-unit-image", scope, imagePath),
+  // Main returns { mime, data }; preload builds a blob: URL so the page never sees TypedArrays
+  // (contextBridge) and scroll stays cheaper than cloning megabyte-scale data: URLs.
+  getUnitImage: async (scope, imagePath) => {
+    const payload = await ipcRenderer.invoke("get-unit-image", scope, imagePath);
+    if (!payload || typeof payload.mime !== "string" || !payload.data) return null;
+    try {
+      const bytes = payload.data instanceof Uint8Array ? payload.data : new Uint8Array(payload.data);
+      if (!bytes.byteLength) return null;
+      return URL.createObjectURL(new Blob([bytes], { type: payload.mime }));
+    } catch {
+      return null;
+    }
+  },
   releaseModUnits: (modName) => ipcRenderer.invoke("release-mod-units", modName),
   getAppUpdateState: () => ipcRenderer.invoke("get-app-update-state"),
   checkAppUpdate: () => ipcRenderer.invoke("check-app-update"),

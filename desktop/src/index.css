@@ -421,11 +421,18 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
+.wh-enc-virtual-row {
+  contain: layout paint style;
+  will-change: transform;
+}
 .wh-enc-card {
   position: relative;
   width: 72px;
-  height: 184px;
+  height: 226px;
   flex: none;
+  contain: layout paint style;
+  content-visibility: auto;
+  contain-intrinsic-size: 72px 226px;
 }
 .wh-enc-card-art {
   position: relative;
@@ -433,6 +440,27 @@
   height: 156px;
   overflow: hidden;
   background: #0d0b09;
+}
+.wh-enc-card-name {
+  height: 66px;
+  font-size: 11px;
+  line-height: 16px;
+  overflow: hidden;
+  padding-bottom: 2px;
+}
+.wh-enc-card-frame {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--enc-frame);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.wh-enc-card:hover .wh-enc-card-frame {
+  background-image: var(--enc-frame-hover, var(--enc-frame));
+}
+.wh-enc-card[aria-pressed="true"] .wh-enc-card-frame {
+  background-image: var(--enc-frame-selected, var(--enc-frame));
 }
 .wh-enc-card-overlay {
   position: absolute;
@@ -457,50 +485,217 @@
 }
 .wh-enc-detail {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(120, 92, 48, 0.16), transparent 60%),
-    linear-gradient(180deg, #1b1712 0%, #100e0b 100%);
+    radial-gradient(ellipse at 18% 0%, rgba(140, 96, 42, 0.14), transparent 42%),
+    radial-gradient(ellipse at 80% 12%, rgba(90, 30, 16, 0.12), transparent 45%),
+    linear-gradient(180deg, #1c1711 0%, #12100c 48%, #0e0c09 100%);
   border-right: 1px solid #5a4727;
-  box-shadow: inset -1px 0 0 #0c0b09;
+  box-shadow: inset -1px 0 0 #0c0b09, inset 0 1px 0 rgba(217, 184, 103, 0.05);
+}
+.wh-enc-panel {
+  padding: 16px 14px 20px;
+  font-size: 13px;
+}
+/* Vanilla unit_information stack: title → bullets → health → meta → stats → abilities */
+.wh-enc-info-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wh-enc-desc {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--wh-ink);
+  background: rgba(0, 0, 0, 0.18);
+  border-left: 2px solid rgba(168, 130, 62, 0.45);
+  white-space: pre-wrap;
+}
+.wh-enc-info-rule {
+  height: 1px;
+  margin: 10px 0;
+  background: linear-gradient(90deg, transparent, rgba(168, 130, 62, 0.55), transparent);
+}
+.wh-enc-panel-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wh-enc-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wh-enc-meta-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  background: rgba(0, 0, 0, 0.22);
+  border-bottom: 1px solid rgba(90, 71, 39, 0.28);
+}
+.wh-enc-meta-item .wh-enc-stat-label {
+  grid-column: 2;
+}
+.wh-enc-meta-item .wh-enc-stat-num {
+  grid-column: 3;
+  grid-row: auto;
+}
+.wh-enc-stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wh-enc-stat-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: center;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.22);
+  border-bottom: 1px solid rgba(90, 71, 39, 0.28);
+}
+.wh-enc-stat-row > :first-child { grid-row: 1 / span 2; }
+.wh-enc-stat-label {
+  grid-column: 2;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: var(--wh-ink-dim);
+}
+.wh-enc-stat-num {
+  grid-column: 3;
+  grid-row: 1;
+  font-size: 13px;
+  text-align: right;
+}
+.wh-enc-stat-bar {
+  grid-column: 2 / span 2;
+  grid-row: 2;
+}
+.wh-enc-ability-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wh-enc-ability-icon {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 4px;
+}
+.wh-enc-ability-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  object-fit: fill;
+}
+.wh-enc-section-label {
+  margin: 0 0 8px;
+  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", "Noto Serif SC", Georgia, serif;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--wh-gold);
+  text-transform: uppercase;
 }
 /* Detail tabs of the unit panel: grouped label/value cells. */
 .wh-enc-group {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--wh-gold-dim);
 }
 .wh-enc-group::after {
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, #5a4727, transparent);
+  background: linear-gradient(90deg, rgba(90, 71, 39, 0.85), transparent);
 }
 .wh-enc-cell {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 4px 8px;
-  border-radius: 3px;
-  background: rgba(255, 240, 200, 0.035);
-  border: 1px solid rgba(122, 97, 48, 0.28);
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(90, 71, 39, 0.22);
 }
-.wh-enc-cell-label { font-size: 10.5px; line-height: 1.2; color: var(--wh-ink-dim); }
+.wh-enc-cell-label { font-size: 10.5px; line-height: 1.2; color: var(--wh-ink-dim); letter-spacing: 0.02em; }
 .wh-enc-cell-value { font-size: 13px; line-height: 1.3; font-weight: 600; color: #f3e8cc; font-variant-numeric: tabular-nums; }
 .wh-enc-cell-muted { font-weight: 400; color: var(--wh-ink-dim); }
 .wh-enc-bar {
   position: relative;
-  height: 6px;
-  background: #0a0806;
+  height: 5px;
+  background: linear-gradient(180deg, #0a0806, #15110c);
   border: 1px solid #3d311d;
-  border-radius: 1px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
   overflow: hidden;
 }
+.wh-enc-bar-lg { height: 8px; }
 .wh-enc-bar > i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(180deg, #e8cf8e, #a8823e);
+  background:
+    linear-gradient(180deg, rgba(255, 236, 180, 0.35), transparent 45%),
+    linear-gradient(180deg, #e8cf8e, #a8823e 70%, #7a5c28);
+  box-shadow: 0 0 8px rgba(217, 184, 103, 0.18);
+}
+
+/* Warhammer floating tooltip (encyclopedia / unit panel) */
+.wh-tooltip-anchor {
+  display: contents;
+}
+.wh-tooltip {
+  position: fixed;
+  z-index: 10050;
+  max-width: 300px;
+  min-width: 140px;
+  padding: 10px 12px 11px;
+  pointer-events: none;
+  color: #f0e6cf;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(140, 96, 42, 0.22), transparent 55%),
+    linear-gradient(180deg, #2a2218 0%, #16120e 100%);
+  border: 1px solid #8a6d38;
+  box-shadow:
+    inset 0 0 0 1px rgba(12, 10, 8, 0.9),
+    inset 0 1px 0 rgba(232, 207, 142, 0.12),
+    0 10px 28px rgba(0, 0, 0, 0.55);
+  animation: whTooltipIn 120ms ease-out;
+}
+.wh-tooltip-title {
+  font-family: "Cinzel", "Noto Serif SC", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  color: #e8cf8e;
+  text-shadow: 0 1px 0 #000;
+}
+.wh-tooltip-title + .wh-tooltip-body {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(138, 109, 56, 0.45);
+}
+.wh-tooltip-body {
+  font-family: "Noto Sans SC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  color: #d8ceb6;
+  white-space: pre-wrap;
+}
+@keyframes whTooltipIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
 }

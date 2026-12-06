@@ -1,13 +1,25 @@
-import type { UnitInfo } from "@core/units/unit-catalogue";
+import type { UnitInfo, UnitMissile } from "@core/units/unit-catalogue";
 import type {
   EncyclopediaRace,
   EncyclopediaSkinArt,
   EncyclopediaStatScale,
+  EncyclopediaStatTipId,
+  EncyclopediaStatTooltips,
   EncyclopediaUnit,
   EncyclopediaUnitSummary,
 } from "@core/units/encyclopedia";
 
-export type { UnitInfo, EncyclopediaRace, EncyclopediaSkinArt, EncyclopediaStatScale, EncyclopediaUnit, EncyclopediaUnitSummary };
+export type {
+  UnitInfo,
+  UnitMissile,
+  EncyclopediaRace,
+  EncyclopediaSkinArt,
+  EncyclopediaStatScale,
+  EncyclopediaStatTipId,
+  EncyclopediaStatTooltips,
+  EncyclopediaUnit,
+  EncyclopediaUnitSummary,
+};
 
 export type UnitDataErrorCode = "UNSUPPORTED_GAME" | "NO_GAME_PATH" | "MOD_NOT_FOUND" | "READ_FAILED";
 
@@ -19,11 +31,12 @@ export interface ModUnitsResult {
   warnings: string[];
 }
 
-/** Roster payload from the main process: summaries + precomputed bar scale. */
+/** Roster payload from the main process: summaries + absolute bar scale. */
 export interface EncyclopediaData {
   races: EncyclopediaRace[];
   units: EncyclopediaUnitSummary[];
   scale: EncyclopediaStatScale;
+  tooltips: EncyclopediaStatTooltips;
   art: Partial<Record<EncyclopediaSkinArt, string>>;
   sources: string[];
   warnings: string[];
@@ -349,7 +362,7 @@ declare global {
       getModUnits: (modName: string, language: string) => Promise<ModUnitsResult>;
       getUnitEncyclopedia: (language: string, force?: boolean) => Promise<EncyclopediaResult>;
       getEncyclopediaUnit: (key: string) => Promise<EncyclopediaUnit | null>;
-      /** `scope` is `mod:<name>` for the mod preview or `encyclopedia`. Returns a data URL. */
+      /** `scope` is `mod:<name>` for the mod preview or `encyclopedia`. Returns a blob: or data: URL. */
       getUnitImage: (scope: string, imagePath: string) => Promise<string | null>;
       releaseModUnits: (modName: string) => Promise<{ ok: boolean }>;
       getAppUpdateState: () => Promise<AppUpdateState>;

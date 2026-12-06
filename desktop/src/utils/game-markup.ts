@@ -5,5 +5,6 @@ export function stripGameMarkup(text: string): string {
     .replace(/\[\[\/?[a-z]+(?::[^\]]*)?\]\]/gi, "")
     .replace(/\{\{tr:([^}]*)\}\}/g, "$1")
     .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

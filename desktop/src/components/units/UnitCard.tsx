@@ -91,6 +91,7 @@ export default function UnitCard({ scope, unit }: { scope: string; unit: UnitInf
             <span>{unit.casteName}</span>
             {unit.tier > 0 && <span>{t("units.tier", { n: unit.tier })}</span>}
             <span>{t("units.models", { n: unit.modelCount })}</span>
+            {unit.mount?.name && <span>{t("encyclopedia.mount", { name: unit.mount.name })}</span>}
           </div>
           <div className="wh-divider my-2" />
           {unit.description && (
@@ -135,14 +136,23 @@ export default function UnitCard({ scope, unit }: { scope: string; unit: UnitInf
         <>
           <div className="wh-divider" />
           <div className="grid grid-cols-3 gap-2">
-            <Stat scope={scope} icon={STAT_ICON.ammo} label={t("units.stat.ammo")} value={missile.ammo} />
-            <Stat scope={scope} icon={STAT_ICON.range} label={t("units.stat.range")} value={missile.range} />
             <Stat
               scope={scope}
               icon={STAT_ICON.rangedDamage}
               label={t("units.stat.missile")}
-              value={(missile.damage + missile.apDamage) * Math.max(1, missile.projectileCount)}
+              value={
+                missile.damage +
+                missile.apDamage +
+                (missile.explosion ? missile.explosion.damage + missile.explosion.apDamage : 0)
+              }
               hint={t("units.stat.split", { base: missile.damage, ap: missile.apDamage })}
+            />
+            <Stat scope={scope} icon={STAT_ICON.range} label={t("units.stat.range")} value={missile.range} />
+            <Stat
+              scope={scope}
+              icon={STAT_ICON.ammo}
+              label={t("units.stat.ammo")}
+              value={Math.round(missile.ammo / Math.max(1, missile.shotsPerVolley || 1))}
             />
             <Stat scope={scope} icon={STAT_ICON.reload} label={t("units.stat.reload")} value={`${missile.reloadSeconds}s`} />
           </div>

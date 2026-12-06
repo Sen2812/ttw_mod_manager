@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { useT } from "../../i18n";
-import type { EncyclopediaStatScale, EncyclopediaUnit, EncyclopediaUnitSummary, UnitInfo } from "../../types";
+import type {
+  EncyclopediaStatScale,
+  EncyclopediaStatTooltips,
+  EncyclopediaUnit,
+  EncyclopediaUnitSummary,
+  UnitInfo,
+} from "../../types";
 import UnitInfoPanel from "./UnitInfoPanel";
-import UnitTile from "./UnitTile";
+import UnitTile, { type UnitCardFrames } from "./UnitTile";
 import { useSkinUrl } from "./skin";
 
 /** Order of the sections in the game's roster. */
@@ -28,8 +34,8 @@ export const ORIGIN_FILTERS: OriginFilter[] = ["all", "vanilla", "override", "ne
 const CARD_WIDTH = 72;
 const GAP_X = 12;
 const GAP_Y = 16;
-/** Art 156 + name block 28 + row gap. Fixed so the virtualizer never needs dynamic measure. */
-const ROW_HEIGHT = 156 + 28 + GAP_Y;
+/** Art 156 + name gap/block 70 + row gap. Fixed so the virtualizer never needs dynamic measure. */
+const ROW_HEIGHT = 156 + 70 + GAP_Y;
 const HEADER_HEIGHT = 42;
 const LIST_PADDING_X = 40; // px-5 on both sides
 
@@ -55,6 +61,7 @@ interface RosterViewProps {
   selectedUnit: EncyclopediaUnit | null;
   detailLoading: boolean;
   scale: EncyclopediaStatScale;
+  tooltips: EncyclopediaStatTooltips;
 }
 
 function SectionTitle({ section }: { section: Section }) {
@@ -94,19 +101,37 @@ export default function RosterView({
   selectedUnit,
   detailLoading,
   scale,
+  tooltips,
 }: RosterViewProps) {
   const t = useT();
   const listRef = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(8);
+  // Shared frame art loaded once for the whole roster (CSS variables on each card).
+  const framePlain = useSkinUrl("unit_card_frame_plain");
+  const frameHover = useSkinUrl("unit_card_hover");
+  const frameSelected = useSkinUrl("unit_card_selected");
+  const frames = useMemo<UnitCardFrames>(
+    () => ({ plain: framePlain, hover: frameHover, selected: frameSelected }),
+    [framePlain, frameHover, frameSelected],
+  );
+
+  const handleSelect = useCallback((key: string) => onSelect(key), [onSelect]);
 
   useEffect(() => {
     const node = listRef.current;
     if (!node || typeof ResizeObserver === "undefined") return;
-    const update = () => setCols(columnCount(node.clientWidth));
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setCols(columnCount(node.clientWidth)));
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []);
 
   const originCounts = useMemo(() => {
@@ -138,16 +163,19 @@ export default function RosterView({
   const items = useMemo(() => buildItems(visibleSections, cols), [visibleSections, cols]);
   const unitCount = visibleSections.reduce((sum, entry) => sum + entry.units.length, 0);
   const selectedSummary = units.find((unit) => unit.key === selectedKey) ?? visibleSections[0]?.units[0] ?? null;
-  const panelUnit = selectedUnit && selectedUnit.key === selectedSummary?.key ? selectedUnit : null;
-  // Remount the scroller when the item list identity changes so cached row offsets cannot leave blank gaps.
-  const listKey = `${activeSection}|${origin}|${cols}|${units.length}`;
+  const selectedTileKey = selectedSummary?.key ?? null;
+  const panelUnit = selectedUnit && selectedUnit.key === selectedTileKey ? selectedUnit : null;
+  // Remount only when the grid geometry / filters change — not on every units array refresh.
+  const listKey = `${activeSection}|${origin}|${cols}`;
 
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => listRef.current,
     estimateSize: (index) => (items[index]?.kind === "header" ? HEADER_HEIGHT : ROW_HEIGHT),
     getItemKey: (index) => items[index]?.key ?? index,
-    overscan: 8,
+    overscan: 4,
+    // Fixed sizes: skip measure passes while scrolling.
+    measureElement: undefined,
   });
 
   useEffect(() => {
@@ -159,7 +187,7 @@ export default function RosterView({
     <div className="flex-1 min-h-0 flex">
       <aside className="wh-enc-detail w-[380px] shrink-0 overflow-y-auto">
         {panelUnit ? (
-          <UnitInfoPanel unit={panelUnit} scale={scale} />
+          <UnitInfoPanel unit={panelUnit} scale={scale} tooltips={tooltips} />
         ) : selectedSummary && detailLoading ? (
           <p className="p-6 text-sm" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.loadingDetail")}</p>
         ) : (
@@ -209,8 +237,8 @@ export default function RosterView({
                   <div
                     key={row.key}
                     data-index={row.index}
-                    className="absolute left-0 top-0 w-full"
-                    style={{ height: `${row.size}px`, transform: `translateY(${row.start}px)` }}
+                    className="wh-enc-virtual-row absolute left-0 top-0 w-full"
+                    style={{ height: `${row.size}px`, transform: `translate3d(0, ${row.start}px, 0)` }}
                   >
                     {item.kind === "header" ? (
                       <SectionTitle section={item.section} />
@@ -220,8 +248,9 @@ export default function RosterView({
                           <UnitTile
                             key={unit.key}
                             unit={unit}
-                            selected={selectedSummary?.key === unit.key}
-                            onSelect={() => onSelect(unit.key)}
+                            selected={selectedTileKey === unit.key}
+                            onSelect={handleSelect}
+                            frames={frames}
                           />
                         ))}
                       </div>

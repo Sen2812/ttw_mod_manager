@@ -1,59 +1,82 @@
-import { memo, useState } from "react";
+import { memo, type CSSProperties } from "react";
 import type { EncyclopediaUnitSummary } from "../../types";
 import GameImage from "../units/GameImage";
-import { ENCYCLOPEDIA_SCOPE, useSkinPath } from "./skin";
+import { ENCYCLOPEDIA_SCOPE } from "./skin";
 
 /** Fields the roster card needs; full units and summaries both satisfy this. */
-export type UnitTileData = Pick<EncyclopediaUnitSummary, "key" | "name" | "icon" | "categoryIcon" | "tierIcon" | "recruitmentCost">;
+export type UnitTileData = Pick<EncyclopediaUnitSummary, "key" | "name" | "mountName" | "icon" | "categoryIcon" | "tierIcon" | "recruitmentCost">;
+
+export interface UnitCardFrames {
+  plain: string | null;
+  hover: string | null;
+  selected: string | null;
+}
 
 interface UnitTileProps {
   unit: UnitTileData;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (key: string) => void;
+  frames: UnitCardFrames;
 }
 
 /** A roster card like the game's: 60×130 unit card art in the vanilla frame, cost at the bottom. */
-function UnitTile({ unit, selected, onSelect }: UnitTileProps) {
-  const [hover, setHover] = useState(false);
-  const frame = useSkinPath("unit_card_frame_plain");
-  const selectedFrame = useSkinPath("unit_card_selected");
-  const hoverFrame = useSkinPath("unit_card_hover");
-  const overlay = selected ? selectedFrame : hover ? hoverFrame : "";
-
+function UnitTile({ unit, selected, onSelect, frames }: UnitTileProps) {
   return (
     <button
       className="wh-enc-card text-left"
-      onClick={onSelect}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onClick={() => onSelect(unit.key)}
       aria-pressed={selected}
-      title={unit.name}
+      title={unit.mountName ? `${unit.name} · ${unit.mountName}` : unit.name}
       data-unit={unit.key}
+      style={
+        {
+          ["--enc-frame"]: frames.plain ? `url(${frames.plain})` : "none",
+          ["--enc-frame-hover"]: frames.hover ? `url(${frames.hover})` : undefined,
+          ["--enc-frame-selected"]: frames.selected ? `url(${frames.selected})` : undefined,
+        } as CSSProperties
+      }
     >
       <div className="wh-enc-card-art">
         <GameImage
           scope={ENCYCLOPEDIA_SCOPE}
           path={unit.icon}
-          alt={unit.name}
+          alt=""
           className="absolute inset-0 w-full h-full object-cover"
           fallback={<span className="absolute inset-0 flex items-center justify-center text-2xl wh-title opacity-40">{unit.name.slice(0, 1)}</span>}
         />
         {unit.categoryIcon && (
-          <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.categoryIcon} className="absolute top-1 left-1 w-[18px] h-[18px] drop-shadow-[0_1px_1px_#000]" />
+          <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.categoryIcon} className="absolute top-1 left-1 w-[18px] h-[18px] drop-shadow-[0_1px_1px_#000]" alt="" />
         )}
-        {unit.tierIcon && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.tierIcon} className="absolute top-1 right-1 w-[18px] h-[18px]" />}
+        {unit.tierIcon && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.tierIcon} className="absolute top-1 right-1 w-[18px] h-[18px]" alt="" />}
         <span className="wh-enc-card-cost">{unit.recruitmentCost}</span>
-        {frame && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={frame} className="wh-enc-card-overlay" />}
-        {overlay && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={overlay} className="wh-enc-card-overlay" />}
+        <span className="wh-enc-card-frame" aria-hidden />
       </div>
       <span
-        className="mt-1 block h-[28px] text-[11px] leading-[14px] line-clamp-2 break-words overflow-hidden"
+        className="wh-enc-card-name mt-1 block"
         style={{ color: selected ? "#fff0cf" : "var(--wh-ink)" }}
       >
-        {unit.name}
+        <span className="block break-words line-clamp-2">{unit.name}</span>
+        {unit.mountName ? (
+          <span className="block truncate opacity-70 text-[10px] leading-[14px] mt-0.5">{unit.mountName}</span>
+        ) : null}
       </span>
     </button>
   );
 }
 
-export default memo(UnitTile);
+function tilePropsEqual(prev: UnitTileProps, next: UnitTileProps): boolean {
+  return (
+    prev.selected === next.selected &&
+    prev.onSelect === next.onSelect &&
+    prev.frames === next.frames &&
+    prev.unit.key === next.unit.key &&
+    prev.unit.name === next.unit.name &&
+    prev.unit.mountName === next.unit.mountName &&
+    prev.unit.icon === next.unit.icon &&
+    prev.unit.categoryIcon === next.unit.categoryIcon &&
+    prev.unit.tierIcon === next.unit.tierIcon &&
+    prev.unit.recruitmentCost === next.unit.recruitmentCost
+  );
+}
+
+export default memo(UnitTile, tilePropsEqual);
