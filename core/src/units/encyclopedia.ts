@@ -1,6 +1,9 @@
 /**
- * Unit encyclopedia: every unit the game shows once vanilla and all enabled mods are
+ * Unit encyclopedia: custom-battle roster once vanilla and all enabled mods are
  * loaded (load order applied), grouped by race (culture) and roster category.
+ *
+ * A unit appears under a culture when `units_custom_battle_permissions` lists it for
+ * any faction of that culture — same source the in-game battle roster uses.
  *
  * Warhammer III only. Read-only: no pack is modified.
  */
@@ -343,9 +346,6 @@ export interface BuildEncyclopediaOptions {
 const EXTRA_TABLES = [
   "factions_tables",
   "cultures_subcultures_tables",
-  "units_to_exclusive_faction_permissions_tables",
-  "units_to_groupings_military_permissions_tables",
-  "building_units_allowed_tables",
   "ui_unit_groupings_tables",
 ];
 
@@ -373,99 +373,43 @@ export function buildEncyclopedia(options: BuildEncyclopediaOptions): Encycloped
   const table = (name: string) => effective.tables.get(name);
   const resolve = (...paths: string[]) => (images ? images.resolve(paths) : "");
 
-  // Culture names exist only for real cultures; they also anchor key-prefix matching.
   const cultureNames = new Map<string, string>();
   for (const [key, value] of loc) if (key.startsWith("cultures_name_") && value) cultureNames.set(key.slice(14), value);
-  const sortedCultures = [...cultureNames.keys()].sort();
 
   const subcultureCulture = new Map<string, string>();
   for (const row of rowsOf(table("cultures_subcultures_tables"))) subcultureCulture.set(str(row.subculture), str(row.culture));
   const factionCulture = new Map<string, string>();
-  const militaryGroupCultures = new Map<string, Set<string>>();
   const cultureFactions = new Map<string, Values[]>();
   for (const row of rowsOf(table("factions_tables"))) {
     const culture = subcultureCulture.get(str(row.subculture)) ?? "";
     if (!culture) continue;
     factionCulture.set(str(row.key), culture);
-    const group = str(row.military_group);
-    if (group) {
-      const set = militaryGroupCultures.get(group) ?? new Set<string>();
-      set.add(culture);
-      militaryGroupCultures.set(group, set);
-    }
     const list = cultureFactions.get(culture) ?? [];
     list.push(row);
     cultureFactions.set(culture, list);
   }
 
-  const exclusiveFaction = new Map<string, string>();
-  for (const row of rowsOf(table("units_to_exclusive_faction_permissions_tables"))) {
-    if (row.allowed === false) continue;
-    const unit = str(row.key);
-    if (!exclusiveFaction.has(unit)) exclusiveFaction.set(unit, str(row.faction));
-  }
-  const unitMilitaryGroups = new Map<string, string[]>();
-  for (const row of rowsOf(table("units_to_groupings_military_permissions_tables"))) {
-    const unit = str(row.unit);
-    const list = unitMilitaryGroups.get(unit) ?? [];
-    list.push(str(row.military_group));
-    unitMilitaryGroups.set(unit, list);
-  }
+  // Battle roster source of truth: each CB permission row maps a unit onto that faction's culture.
   const permissionCultures = new Map<string, Set<string>>();
   for (const row of rowsOf(table("units_custom_battle_permissions_tables"))) {
     const culture = factionCulture.get(str(row.faction));
     if (!culture) continue;
     const unit = str(row.unit);
+    if (!unit) continue;
     const set = permissionCultures.get(unit) ?? new Set<string>();
     set.add(culture);
     permissionCultures.set(unit, set);
   }
-  const recruitable = new Set<string>([...permissionCultures.keys(), ...exclusiveFaction.keys(), ...unitMilitaryGroups.keys()]);
-  for (const row of rowsOf(table("building_units_allowed_tables"))) recruitable.add(str(row.unit));
 
-  const raceOf = (unitKey: string): string[] => {
-    const exclusive = factionCulture.get(exclusiveFaction.get(unitKey) ?? "");
-    if (exclusive) return [exclusive];
-    // CA keys share the culture prefix: wh_main_emp_* -> wh_main_emp_empire.
-    const prefix = unitKey.split("_").slice(0, 3).join("_");
-    if (prefix.length > 3) {
-      const match = sortedCultures.find((culture) => culture.startsWith(`${prefix}_`));
-      if (match) return [match];
-    }
-    // Explicit custom-battle permissions outrank military-group votes, so a unit that a race
-    // can recruit is not pulled elsewhere by the many mercenary groups it also belongs to.
-    const permitted = [...(permissionCultures.get(unitKey) ?? [])].sort();
-    const races = permitted.filter((culture) => culture !== ROGUE_CULTURE);
-    if (races.length > 0) return races;
-    // Recruitable only by rogue factions (mercenaries): they belong to the rogue pool.
-    if (permitted.length > 0) return [ROGUE_CULTURE];
-    const votes = castVotes(unitKey, false);
-    if (votes.size > 0) {
-      const best = [...votes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
-      return [best];
-    }
-    // Votes alone can only point at the rogue pool when no real race claims the unit.
-    if (castVotes(unitKey, true).size > 0) return [ROGUE_CULTURE];
-    return [UNASSIGNED_RACE];
-  };
-
-  function castVotes(unitKey: string, includeRogue: boolean): Map<string, number> {
-    const votes = new Map<string, number>();
-    for (const group of unitMilitaryGroups.get(unitKey) ?? []) {
-      for (const culture of militaryGroupCultures.get(group) ?? []) {
-        if (!cultureNames.has(culture) || (!includeRogue && culture === ROGUE_CULTURE)) continue;
-        votes.set(culture, (votes.get(culture) ?? 0) + 1);
-      }
-    }
-    return votes;
-  }
+  const raceOf = (unitKey: string): string[] => [...(permissionCultures.get(unitKey) ?? [])].sort();
 
   const mains = table("main_units_tables")!;
   const keys: string[] = [];
   for (const [key, main] of mains) {
-    // Naval stubs and hidden campaign helpers are not roster entries.
+    // Naval stubs and units never listed for custom battle stay out of the roster.
+    // `in_encyclopedia` is ignored: the battle permission table is the sole gate.
     if (main.values.is_naval === true) continue;
-    if (main.values.in_encyclopedia === false && !recruitable.has(key)) continue;
+    if (!permissionCultures.has(key)) continue;
     keys.push(key);
   }
 
@@ -590,7 +534,7 @@ function fillArtBySameName(units: EncyclopediaUnit[]): void {
 /** Flag of the faction that best represents a culture (main faction, not rebels or quest factions). */
 function cultureCrest(culture: string, factions: Values[], resolve: (...paths: string[]) => string): string {
   if (culture === UNASSIGNED_RACE) return resolve(`${SKIN}icon_factions.png`);
-  if (culture === "wh2_main_rogue") return resolve(`${SKIN}icon_army.png`, `${SKIN}icon_factions.png`);
+  if (culture === ROGUE_CULTURE) return resolve(`${SKIN}icon_army.png`, `${SKIN}icon_factions.png`);
   const preferred = [culture, `${culture}_mp`];
   const rank = (row: Values) => {
     const index = preferred.indexOf(str(row.key));

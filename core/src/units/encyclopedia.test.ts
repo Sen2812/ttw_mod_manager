@@ -52,6 +52,11 @@ beforeAll(() => {
         { key: "wh_main_emp_empire", subculture: "wh_main_sc_emp_empire", flags_path: "ui\\flags\\wh_main_emp_empire" },
         { key: "mod_faction", subculture: "mod_sc", flags_path: "ui\\flags\\placeholder" },
       ]),
+      // Vanilla roster entries come from custom-battle permissions (not key-prefix heuristics).
+      table("units_custom_battle_permissions_tables", [
+        { unit: "wh_main_emp_inf_swordsmen", faction: "wh_main_emp_empire" },
+        { unit: "wh_main_emp_cha_general", faction: "wh_main_emp_empire" },
+      ]),
       table("ui_unit_groupings_tables", [{ key: "infantry_sword", parent_group: "infantry", icon: "infantry_sword" }]),
       table("unit_variants_tables", [{ faction: "", unit: "wh_main_emp_cha_general", unit_card: "placeholder" }]),
     ]),
@@ -89,15 +94,14 @@ beforeAll(() => {
     path.join(dir, "mod.pack"),
     buildPfh5Pack([
       table("main_units_tables", [
-        // Custom key without a CA culture prefix; its race comes from the exclusive faction permission.
+        // Custom key: race comes only from custom-battle permissions.
         { unit: "my_knight", land_unit: "my_knight", num_men: 30, recruitment_cost: 1200, caste: "melee_infantry", ui_unit_group_land: "mod_group" },
         { unit: "my_mob", land_unit: "my_mob", num_men: 20, recruitment_cost: 300, caste: "melee_infantry", ui_unit_group_land: "mod_group" },
+        // Campaign-only: military-group permission alone must not put it on a race roster.
         { unit: "my_sellsword", land_unit: "my_sellsword", num_men: 20, recruitment_cost: 300, caste: "melee_infantry", ui_unit_group_land: "mod_group" },
         { unit: "my_merc", land_unit: "my_merc", num_men: 20, recruitment_cost: 300, caste: "melee_infantry", ui_unit_group_land: "mod_group" },
       ]),
       table("land_units_tables", [land("my_knight"), land("my_mob"), land("my_sellsword"), land("my_merc"), land("wh_main_emp_inf_swordsmen", { melee_attack: 45 })]),
-      table("units_to_exclusive_faction_permissions_tables", [{ key: "my_knight", faction: "mod_faction", allowed: true }]),
-      // Empire faction and a rogue mercenary faction, linked through their military groups.
       table("cultures_subcultures_tables", [
         { subculture: "sc_emp", culture: "wh_main_emp_empire" },
         { subculture: "sc_rogue", culture: "wh2_main_rogue" },
@@ -105,19 +109,11 @@ beforeAll(() => {
       table("factions_tables", [
         { key: "fac_emp", subculture: "sc_emp", military_group: "grp_emp" },
         { key: "fac_rogue", subculture: "sc_rogue", military_group: "grp_rogue" },
-        { key: "fac_rogue_2", subculture: "sc_rogue", military_group: "grp_rogue_2" },
       ]),
-      // my_mob: recruitable by Empire, but votes for the rogue pool from two groups.
-      // my_merc: only a rogue faction may recruit it, though its military group is Empire's.
-      table("units_custom_battle_permissions_tables", [{ unit: "my_mob", faction: "fac_emp" }, { unit: "my_merc", faction: "fac_rogue" }]),
-      table("units_to_groupings_military_permissions_tables", [
-        { unit: "my_mob", military_group: "grp_rogue" },
-        { unit: "my_mob", military_group: "grp_rogue_2" },
-        { unit: "my_mob", military_group: "grp_emp" },
-        // my_sellsword: no race permission, only rogue votes.
-        { unit: "my_sellsword", military_group: "grp_rogue" },
-        { unit: "my_sellsword", military_group: "grp_rogue_2" },
-        { unit: "my_merc", military_group: "grp_emp" },
+      table("units_custom_battle_permissions_tables", [
+        { unit: "my_knight", faction: "mod_faction" },
+        { unit: "my_mob", faction: "fac_emp" },
+        { unit: "my_merc", faction: "fac_rogue" },
       ]),
       // Points at a parent group that has no row: the unit falls back to its caste's section.
       table("ui_unit_groupings_tables", [{ key: "mod_group", parent_group: "mod_nowhere", icon: "" }]),
@@ -142,8 +138,8 @@ describe("unit encyclopedia", () => {
     try {
       expect(encyclopedia.warnings).toEqual([]);
       const byKey = new Map(encyclopedia.units.map((u) => [u.key, u]));
-      // Naval stubs and hidden non-recruitable helpers are left out.
-      expect([...byKey.keys()].sort()).toEqual(["my_knight", "my_merc", "my_mob", "my_sellsword", "wh_main_emp_cha_general", "wh_main_emp_inf_swordsmen"]);
+      // Naval / encyclopedia-hidden / campaign-only (no CB row) units stay out.
+      expect([...byKey.keys()].sort()).toEqual(["my_knight", "my_merc", "my_mob", "wh_main_emp_cha_general", "wh_main_emp_inf_swordsmen"]);
 
       const swordsmen = byKey.get("wh_main_emp_inf_swordsmen")!;
       expect(swordsmen.origin).toBe("override");
@@ -163,10 +159,9 @@ describe("unit encyclopedia", () => {
       expect(knight.races).toEqual(["mod_culture"]);
       expect(knight.section).toBe("infantry");
 
-      // Explicit permission beats the rogue pool's votes; the rogue pool is only a last resort.
       expect(byKey.get("my_mob")!.races).toEqual(["wh_main_emp_empire"]);
-      expect(byKey.get("my_sellsword")!.races).toEqual(["wh2_main_rogue"]);
       expect(byKey.get("my_merc")!.races).toEqual(["wh2_main_rogue"]);
+      expect(byKey.has("my_sellsword")).toBe(false);
 
       const races = new Map(encyclopedia.races.map((r) => [r.key, r]));
       expect(races.get("wh_main_emp_empire")).toMatchObject({
@@ -178,6 +173,7 @@ describe("unit encyclopedia", () => {
       });
       // Placeholder flags are skipped in favour of the generic faction icon.
       expect(races.get("mod_culture")).toMatchObject({ name: "Mod Culture", count: 1, image: "", crest: "ui/skins/default/icon_factions.png" });
+      expect(races.get("wh2_main_rogue")).toMatchObject({ name: "Rogue", count: 1 });
 
       expect(encyclopedia.art.unit_card_frame_plain).toBe("ui/skins/default/unit_card_frame_plain.png");
       expect(encyclopedia.art.parchment_texture).toBe("");

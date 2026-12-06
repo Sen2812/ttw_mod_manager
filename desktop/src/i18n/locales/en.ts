@@ -383,7 +383,7 @@ export const en: Record<string, string> = {
   "units.error.READ_FAILED": "Couldn't read units from this mod.",
   "units.origin.vanilla": "Vanilla unit",
   "encyclopedia.title": "Unit Encyclopedia",
-  "encyclopedia.subtitle": "Units as the game sees them with every enabled mod applied",
+  "encyclopedia.subtitle": "Custom-battle rosters with every enabled mod applied",
   "encyclopedia.summary": "Vanilla + {mods} enabled mods · {races} races · {units} units",
   "encyclopedia.loading": "Reading units from the game and {n} enabled mods…",
   "encyclopedia.loadingHint": "The first visit takes a few seconds. After that it only reloads when enabled mods or the load order change.",

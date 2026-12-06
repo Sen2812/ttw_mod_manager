@@ -383,7 +383,7 @@ export const zh: Record<string, string> = {
   "units.error.READ_FAILED": "无法读取此 MOD 的单位。",
   "units.origin.vanilla": "原版单位",
   "encyclopedia.title": "单位百科",
-  "encyclopedia.subtitle": "原版与所有已启用 MOD 共同作用后的单位",
+  "encyclopedia.subtitle": "对齐自定义战斗兵表：原版与已启用 MOD 合并后的单位",
   "encyclopedia.summary": "原版 + {mods} 个已启用 MOD · {races} 个种族 · {units} 个单位",
   "encyclopedia.loading": "正在读取原版与 {n} 个已启用 MOD 的单位…",
   "encyclopedia.loadingHint": "首次打开需要几秒钟；之后只有启用的 MOD 或加载顺序变化时才会重新读取。",
