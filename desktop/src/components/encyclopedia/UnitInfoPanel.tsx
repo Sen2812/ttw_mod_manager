@@ -12,6 +12,7 @@ import { stripGameMarkup } from "../../utils/game-markup";
 import GameImage from "../units/GameImage";
 import SkinIcon from "./SkinIcon";
 import WhTooltip from "./WhTooltip";
+import { COMPARE_MAX } from "./UnitCompareView";
 import { ENCYCLOPEDIA_SCOPE, useSkinUrl } from "./skin";
 
 /** Absolute ceilings the progress bars are scaled against. */
@@ -121,10 +122,16 @@ export default function UnitInfoPanel({
   unit,
   scale,
   tooltips = {},
+  comparing = false,
+  compareFull = false,
+  onToggleCompare,
 }: {
   unit: EncyclopediaUnit;
   scale: StatScale;
   tooltips?: EncyclopediaStatTooltips;
+  comparing?: boolean;
+  compareFull?: boolean;
+  onToggleCompare?: () => void;
 }) {
   const t = useT();
   const { stats, melee, missile } = unit;
@@ -191,6 +198,25 @@ export default function UnitInfoPanel({
             />
           )}
         </div>
+        {onToggleCompare && (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              className="wh-enc-btn"
+              onClick={onToggleCompare}
+              disabled={!comparing && compareFull}
+              title={
+                comparing
+                  ? t("encyclopedia.compare.remove")
+                  : compareFull
+                    ? t("encyclopedia.compare.full", { n: COMPARE_MAX })
+                    : t("encyclopedia.compare.add")
+              }
+            >
+              {comparing ? t("encyclopedia.compare.remove") : t("encyclopedia.compare.add")}
+            </button>
+          </div>
+        )}
       </header>
 
       {description && <p className="wh-enc-desc">{description}</p>}

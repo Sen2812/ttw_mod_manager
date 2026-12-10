@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Loader2, RefreshCw, Search } from "lucide-react";
+import { ChevronLeft, Columns2, Loader2, RefreshCw, Search, X } from "lucide-react";
 import { useI18nStore, useT } from "../../i18n";
 import { useStore } from "../../store";
 import type { EncyclopediaRace, EncyclopediaResult, EncyclopediaUnit, EncyclopediaUnitSummary, Mod } from "../../types";
@@ -8,6 +8,7 @@ import { enabledModsSignature } from "../../utils/enabled-mods-signature";
 import GameImage from "../units/GameImage";
 import RaceGrid from "./RaceGrid";
 import RosterView, { type OriginFilter } from "./RosterView";
+import UnitCompareView, { COMPARE_MAX } from "./UnitCompareView";
 import { ENCYCLOPEDIA_SCOPE, SkinArtContext } from "./skin";
 
 const UNASSIGNED_RACE = "unassigned";
@@ -38,10 +39,14 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [selectedUnit, setSelectedUnit] = useState<EncyclopediaUnit | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [compareKeys, setCompareKeys] = useState<string[]>([]);
+  const [compareUnits, setCompareUnits] = useState<EncyclopediaUnit[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [query, setQuery] = useState("");
   const generation = useRef<number | undefined>(undefined);
   const requestId = useRef(0);
   const detailRequestId = useRef(0);
+  const compareRequestId = useRef(0);
   const detailCache = useRef(new Map<string, EncyclopediaUnit>());
   const seenModsSignature = useRef<string | null>(null);
 
@@ -56,6 +61,9 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
         detailCache.current.clear();
         generation.current = next.generation;
         setSelectedUnit(null);
+        setCompareKeys([]);
+        setCompareUnits([]);
+        setCompareOpen(false);
       }
       setResult(next);
     } catch (error) {
@@ -75,6 +83,9 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
       setRaceKey(null);
       setSelectedKey(null);
       setSelectedUnit(null);
+      setCompareKeys([]);
+      setCompareUnits([]);
+      setCompareOpen(false);
       setQuery("");
       clearGameImageCache(ENCYCLOPEDIA_SCOPE);
       detailCache.current.clear();
@@ -115,6 +126,48 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
       setDetailLoading(false);
     });
   }, [active, selectedKey, data?.units]);
+
+  useEffect(() => {
+    if (!active || compareKeys.length === 0) {
+      setCompareUnits([]);
+      return;
+    }
+    const id = ++compareRequestId.current;
+    let cancelled = false;
+    void (async () => {
+      const units: EncyclopediaUnit[] = [];
+      for (const key of compareKeys) {
+        let unit = detailCache.current.get(key) ?? null;
+        if (!unit) {
+          unit = await window.api.getEncyclopediaUnit(key);
+          if (unit) detailCache.current.set(key, unit);
+        }
+        if (unit) units.push(unit);
+      }
+      if (!cancelled && id === compareRequestId.current) setCompareUnits(units);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [active, compareKeys, data?.units]);
+
+  const toggleCompare = useCallback((key: string) => {
+    setCompareKeys((prev) => {
+      if (prev.includes(key)) {
+        const next = prev.filter((entry) => entry !== key);
+        if (next.length < 2) setCompareOpen(false);
+        return next;
+      }
+      if (prev.length >= COMPARE_MAX) return prev;
+      return [...prev, key];
+    });
+  }, []);
+
+  const clearCompare = useCallback(() => {
+    setCompareKeys([]);
+    setCompareUnits([]);
+    setCompareOpen(false);
+  }, []);
 
   const raceLabel = useCallback((r: EncyclopediaRace) => {
     if (r.key === UNASSIGNED_RACE) return t("encyclopedia.unassigned");
@@ -160,7 +213,7 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
 
   return (
     <SkinArtContext.Provider value={data?.art ?? {}}>
-      <div className={active ? "wh-enc flex-1 min-h-0 flex flex-col" : "hidden"}>
+      <div className={active ? "wh-enc relative flex-1 min-h-0 flex flex-col" : "hidden"}>
         <header className="wh-enc-header shrink-0 flex items-center gap-3 px-5 h-14">
           {race ? (
             <button className="wh-enc-btn" onClick={back}>
@@ -188,6 +241,21 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
               disabled={!data}
             />
           </div>
+          {compareKeys.length > 0 && (
+            <button
+              className="wh-enc-btn"
+              onClick={() => setCompareOpen(true)}
+              disabled={compareUnits.length < 2}
+              title={
+                compareUnits.length < 2
+                  ? t("encyclopedia.compare.needTwo")
+                  : t("encyclopedia.compare.open", { n: compareKeys.length })
+              }
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              {t("encyclopedia.compare.open", { n: compareKeys.length })}
+            </button>
+          )}
           <button className="wh-enc-btn" onClick={() => void load(true)} disabled={loading} title={t("encyclopedia.refreshHint")}>
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {t("encyclopedia.refresh")}
@@ -224,6 +292,63 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
             detailLoading={detailLoading}
             scale={scale}
             tooltips={tooltips}
+            comparing={!!selectedKey && compareKeys.includes(selectedKey)}
+            compareFull={compareKeys.length >= COMPARE_MAX}
+            onToggleCompare={() => {
+              if (selectedKey) toggleCompare(selectedKey);
+            }}
+          />
+        )}
+
+        {compareKeys.length > 0 && !compareOpen && (
+          <div className="wh-enc-compare-tray shrink-0">
+            <div className="wh-enc-compare-tray-list">
+              {compareKeys.map((key) => {
+                const unit = compareUnits.find((entry) => entry.key === key) ?? data?.units.find((entry) => entry.key === key);
+                return (
+                  <div key={key} className="wh-enc-compare-tray-item">
+                    {unit?.icon ? (
+                      <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.icon} className="w-8 h-10 object-cover rounded-[2px]" alt="" />
+                    ) : (
+                      <span className="w-8 h-10 rounded-[2px] bg-black/30" />
+                    )}
+                    <span className="truncate text-[11px] max-w-[88px]">{unit?.name ?? key}</span>
+                    <button
+                      type="button"
+                      className="wh-enc-compare-remove"
+                      onClick={() => toggleCompare(key)}
+                      title={t("encyclopedia.compare.remove")}
+                      aria-label={t("encyclopedia.compare.remove")}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                className="wh-enc-btn"
+                disabled={compareUnits.length < 2}
+                onClick={() => setCompareOpen(true)}
+              >
+                <Columns2 className="w-3.5 h-3.5" />
+                {t("encyclopedia.compare.open", { n: compareKeys.length })}
+              </button>
+              <button type="button" className="wh-enc-btn" onClick={clearCompare}>
+                {t("encyclopedia.compare.clear")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {compareOpen && compareUnits.length >= 2 && (
+          <UnitCompareView
+            units={compareUnits}
+            onClose={() => setCompareOpen(false)}
+            onRemove={toggleCompare}
+            onClear={clearCompare}
           />
         )}
       </div>

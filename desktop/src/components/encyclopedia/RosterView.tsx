@@ -62,6 +62,9 @@ interface RosterViewProps {
   detailLoading: boolean;
   scale: EncyclopediaStatScale;
   tooltips: EncyclopediaStatTooltips;
+  comparing: boolean;
+  compareFull: boolean;
+  onToggleCompare: () => void;
 }
 
 function SectionTitle({ section }: { section: Section }) {
@@ -102,6 +105,9 @@ export default function RosterView({
   detailLoading,
   scale,
   tooltips,
+  comparing,
+  compareFull,
+  onToggleCompare,
 }: RosterViewProps) {
   const t = useT();
   const listRef = useRef<HTMLDivElement>(null);
@@ -187,7 +193,14 @@ export default function RosterView({
     <div className="flex-1 min-h-0 flex">
       <aside className="wh-enc-detail w-[380px] shrink-0 overflow-y-auto">
         {panelUnit ? (
-          <UnitInfoPanel unit={panelUnit} scale={scale} tooltips={tooltips} />
+          <UnitInfoPanel
+            unit={panelUnit}
+            scale={scale}
+            tooltips={tooltips}
+            comparing={comparing}
+            compareFull={compareFull}
+            onToggleCompare={onToggleCompare}
+          />
         ) : selectedSummary && detailLoading ? (
           <p className="p-6 text-sm" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.loadingDetail")}</p>
         ) : (
