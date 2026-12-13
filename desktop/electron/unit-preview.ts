@@ -16,7 +16,6 @@ import {
   type EncyclopediaUnit,
   type EncyclopediaUnitSummary,
   type Mod,
-  type UnitInfo,
 } from "../../core/src";
 import type { UnitImageBytes, UnitsWorkerRequest, UnitsWorkerResponse } from "./units-worker-protocol";
 
@@ -26,8 +25,11 @@ export interface UnitPreviewResult {
   ok: boolean;
   error?: string;
   errorCode?: UnitPreviewErrorCode;
-  units: UnitInfo[];
+  units: EncyclopediaUnit[];
   warnings: string[];
+  /** Vanilla skin paths for the shared unit panel; empty when the load failed. */
+  art?: Partial<Record<EncyclopediaSkinArt, string>>;
+  scale?: EncyclopediaStatScale;
 }
 
 /** Roster payload: summaries only. Full units stay in the worker until opened. */
@@ -152,7 +154,12 @@ export class UnitPreviewService {
     if (cached?.key === sessionKey) return cached.result as UnitPreviewResult;
 
     try {
-      const data = await this.send<{ units: UnitInfo[]; warnings: string[] }>({
+      const data = await this.send<{
+        units: EncyclopediaUnit[];
+        warnings: string[];
+        art: Partial<Record<EncyclopediaSkinArt, string>>;
+        scale: EncyclopediaStatScale;
+      }>({
         type: "modUnits",
         scope,
         sessionKey,

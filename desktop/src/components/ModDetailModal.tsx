@@ -51,9 +51,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
   }, [mod.name, mod.workshopId, mod.humanName, setMods]);
 
   const displayName = getModDisplayName(mod);
-  const workshopUrl = /^\d{5,15}$/.test(mod.workshopId)
-    ? `https://steamcommunity.com/sharedfiles/filedetails/?id=${mod.workshopId}`
-    : null;
+  const workshopUrl = workshopPageUrl(mod.workshopId);
 
   const handleCopy = async (text: string, type: string) => {
     try {
@@ -264,12 +262,42 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
             ) : (mod.reqModIdToName && mod.reqModIdToName.length > 0) && (
               <InfoField label={t("moddetail.workshopPrerequisites")}>
                 <div className="space-y-1">
-                  {mod.reqModIdToName.map(([id, name], i) => (
-                    <div key={i} className="text-xs text-morandi-text code-block-sm flex justify-between gap-2">
-                      <span className="truncate">{name}</span>
-                      <span className="text-morandi-text-muted font-mono shrink-0">{id}</span>
-                    </div>
-                  ))}
+                  {mod.reqModIdToName.map(([id, name]) => {
+                    const reqUrl = workshopPageUrl(id);
+                    const copyKey = `reqLink-${id}`;
+                    return (
+                      <div key={id} className="flex items-center gap-1.5">
+                        {reqUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => { void window.api.openUrl(reqUrl); }}
+                            className="flex-1 min-w-0 text-xs code-block-sm flex justify-between gap-2 text-left hover:border-morandi-accent-light hover:bg-morandi-hover/60 transition-morandi"
+                            title={t("moddetail.openRequiredWorkshop")}
+                          >
+                            <span className="truncate text-morandi-accent">{name}</span>
+                            <span className="text-morandi-text-muted font-mono shrink-0">{id}</span>
+                          </button>
+                        ) : (
+                          <div className="flex-1 min-w-0 text-xs text-morandi-text code-block-sm flex justify-between gap-2">
+                            <span className="truncate">{name}</span>
+                            <span className="text-morandi-text-muted font-mono shrink-0">{id}</span>
+                          </div>
+                        )}
+                        {reqUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(reqUrl, copyKey)}
+                            className="icon-btn shrink-0"
+                            title={t("moddetail.copyWorkshopLink")}
+                          >
+                            {copied === copyKey
+                              ? <Check className="w-3.5 h-3.5 text-morandi-success" />
+                              : <Copy className="w-3.5 h-3.5 text-morandi-text-muted" />}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </InfoField>
             )}
@@ -383,6 +411,12 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
     </>,
     document.body,
   );
+}
+
+function workshopPageUrl(workshopId: string | undefined | null): string | null {
+  return workshopId && /^\d{5,15}$/.test(workshopId)
+    ? `https://steamcommunity.com/sharedfiles/filedetails/?id=${workshopId}`
+    : null;
 }
 
 /** 信息字段：统一的 label + content 布局 */

@@ -10,6 +10,7 @@
 import { parentPort } from "worker_threads";
 import {
   buildEncyclopedia,
+  buildModUnitPanel,
   buildUnitCatalogue,
   encyclopediaStatScale,
   imageMimeType,
@@ -57,8 +58,14 @@ function handle(request: UnitsWorkerRequest): unknown {
         focusPackPath: request.focusPackPath,
         loadOrder: request.loadOrder,
       });
+      const panel = buildModUnitPanel(catalogue.units, catalogue.images);
       sessions.set(request.scope, { key: request.sessionKey, images: catalogue.images, close: catalogue.close });
-      return { units: catalogue.units, warnings: catalogue.warnings };
+      return {
+        units: panel.units,
+        art: panel.art,
+        scale: encyclopediaStatScale(),
+        warnings: catalogue.warnings,
+      };
     }
     case "encyclopedia": {
       release(request.scope);

@@ -238,7 +238,7 @@ export default function UnitCompareView({
       <header className="wh-enc-compare-header">
         <div className="min-w-0">
           <h3 className="wh-title text-lg leading-tight">{t("encyclopedia.compare.title")}</h3>
-          <p className="text-[11px] mt-0.5" style={{ color: "var(--wh-ink-dim)" }}>
+          <p className="text-[11px] mt-0.5 wh-muted">
             {t("encyclopedia.compare.hint")}
           </p>
         </div>
@@ -265,7 +265,7 @@ export default function UnitCompareView({
                   <div className="wh-enc-compare-unit">
                     <GameImage
                       scope={ENCYCLOPEDIA_SCOPE}
-                      path={unit.icon}
+                      path={unit.icon || unit.characterArt}
                       alt=""
                       className="wh-enc-compare-art"
                       fallback={<span className="wh-enc-compare-art-fallback">{unit.name.slice(0, 1)}</span>}
@@ -273,7 +273,7 @@ export default function UnitCompareView({
                     <div className="min-w-0 flex-1">
                       <div className="wh-title text-sm leading-snug break-words">{unit.name}</div>
                       {unit.mount?.name ? (
-                        <div className="text-[10px] mt-0.5 truncate" style={{ color: "var(--wh-ink-dim)" }}>
+                        <div className="text-[10px] mt-0.5 truncate wh-muted">
                           {unit.mount.name}
                         </div>
                       ) : null}

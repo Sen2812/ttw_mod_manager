@@ -8,6 +8,7 @@ export { cardAmmo, cardMissileStrength } from "./unit-card-stats";
 export type { MissileCardInput } from "./unit-card-stats";
 export {
   buildEncyclopedia,
+  buildModUnitPanel,
   encyclopediaStatScale,
   encyclopediaStatTooltips,
   summarizeEncyclopediaUnit,

@@ -48,15 +48,15 @@ export default function RaceGrid({ races, unitMatches, raceLabel, onSelectRace, 
               )}
               <span className="min-w-0 flex-1">
                 <span className="wh-title block text-lg leading-tight truncate">{raceLabel(race)}</span>
-                <span className="block text-xs mt-0.5" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.unitCount", { n: race.count })}</span>
+                <span className="block text-xs mt-0.5 wh-muted">{t("encyclopedia.unitCount", { n: race.count })}</span>
               </span>
-              <ChevronRight className="w-5 h-5 shrink-0" style={{ color: "var(--wh-gold)" }} />
+              <ChevronRight className="w-5 h-5 shrink-0 wh-icon-gold" />
             </span>
           </button>
         ))}
       </div>
       {races.length === 0 && unitMatches.length === 0 && (
-        <p className="text-sm text-center py-10" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.noMatch")}</p>
+        <p className="text-sm text-center py-10 wh-muted">{t("encyclopedia.noMatch")}</p>
       )}
 
       {unitMatches.length > 0 && (
@@ -64,7 +64,7 @@ export default function RaceGrid({ races, unitMatches, raceLabel, onSelectRace, 
           <h3 className="wh-title text-sm mb-3">
             {t("encyclopedia.unitMatches", { n: unitMatches.length })}
             {unitMatches.length > MAX_UNIT_MATCHES && (
-              <span className="ml-2 text-xs font-normal" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.showingFirst", { n: MAX_UNIT_MATCHES })}</span>
+              <span className="ml-2 text-xs font-normal wh-muted">{t("encyclopedia.showingFirst", { n: MAX_UNIT_MATCHES })}</span>
             )}
           </h3>
           <div className="flex flex-wrap gap-3">

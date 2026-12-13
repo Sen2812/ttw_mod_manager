@@ -11,9 +11,10 @@ import type {
 import { stripGameMarkup } from "../../utils/game-markup";
 import GameImage from "../units/GameImage";
 import SkinIcon from "./SkinIcon";
+import UnitPortrait from "./UnitPortrait";
 import WhTooltip from "./WhTooltip";
 import { COMPARE_MAX } from "./UnitCompareView";
-import { ENCYCLOPEDIA_SCOPE, useSkinUrl } from "./skin";
+import { useImageScope, useSkinPath } from "./skin";
 
 /** Absolute ceilings the progress bars are scaled against. */
 export type StatScale = EncyclopediaStatScale;
@@ -134,10 +135,12 @@ export default function UnitInfoPanel({
   onToggleCompare?: () => void;
 }) {
   const t = useT();
+  const scope = useImageScope();
   const { stats, melee, missile } = unit;
   const description = unit.description ? stripGameMarkup(unit.description) : "";
   const mountName = unit.mount?.name ?? "";
-  const abilityFrame = useSkinUrl("ability_icon_frame_small");
+  // Path into the ui packs (not a blob URL) — GameImage resolves it in the active scope.
+  const abilityFrame = useSkinPath("ability_icon_frame_small");
   const tip = (id: EncyclopediaStatTipId, fallback?: string) => {
     const raw = tooltips[id];
     if (raw) return stripGameMarkup(raw);
@@ -177,13 +180,13 @@ export default function UnitInfoPanel({
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1 text-center">
             <h3 className="wh-title text-[18px] leading-snug break-words">{unit.name}</h3>
-            <div className="mt-1.5 flex items-center justify-center gap-1.5 text-[12px]" style={{ color: "var(--wh-ink)" }}>
-              {unit.categoryIcon && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.categoryIcon} className="w-5 h-5 shrink-0" />}
+            <div className="mt-1.5 flex items-center justify-center gap-1.5 text-[12px]">
+              {unit.categoryIcon && <GameImage scope={scope} path={unit.categoryIcon} className="w-5 h-5 shrink-0" />}
               <span className="truncate tracking-wide">{unit.categoryName}</span>
             </div>
             {mountName && (
               <WhTooltip body={unit.mount?.key || undefined}>
-                <div className="mt-1 text-[11px]" style={{ color: "var(--wh-ink-dim)" }}>
+                <div className="mt-1 text-[11px] wh-muted">
                   {t("encyclopedia.mount", { name: mountName })}
                 </div>
               </WhTooltip>
@@ -191,7 +194,7 @@ export default function UnitInfoPanel({
           </div>
           {unit.tierIcon && (
             <GameImage
-              scope={ENCYCLOPEDIA_SCOPE}
+              scope={scope}
               path={unit.tierIcon}
               className="w-7 h-7 shrink-0 mt-0.5"
               alt={t("units.tier", { n: unit.tier })}
@@ -219,6 +222,16 @@ export default function UnitInfoPanel({
         )}
       </header>
 
+      <UnitPortrait
+        scope={scope}
+        icon={unit.icon}
+        portrait={unit.portrait}
+        characterArt={unit.characterArt}
+        categoryIcon={unit.categoryIcon}
+        tierIcon={unit.tierIcon}
+        alt={unit.name}
+      />
+
       {description && <p className="wh-enc-desc">{description}</p>}
 
       <div className="wh-enc-info-rule" aria-hidden />
@@ -238,7 +251,7 @@ export default function UnitInfoPanel({
             value={unit.upkeepCost.toLocaleString()}
             hint={tip("upkeep", t("encyclopedia.meta.upkeepHint"))}
           />
-          {unit.modelCount > 0 && (
+          {unit.modelCount > 1 && (
             <MetaRow
               icon="icon_entity_small"
               label={t("encyclopedia.modelCount")}
@@ -248,16 +261,16 @@ export default function UnitInfoPanel({
           )}
           <MetaRow
             icon="icon_stat_health_noframe"
-            label={t("encyclopedia.healthTotal")}
+            label={unit.modelCount > 1 ? t("encyclopedia.healthTotal") : t("encyclopedia.health")}
             value={stats.health.toLocaleString()}
-            hint={t("encyclopedia.tip.healthTotal")}
+            hint={unit.modelCount > 1 ? t("encyclopedia.tip.healthTotal") : t("encyclopedia.tip.health")}
           />
         </div>
 
         <h4 className="wh-enc-section-label mt-1">{t("encyclopedia.stats")}</h4>
 
         <div className="wh-enc-stat-list">
-          {(unit.body?.healthPerModel ?? 0) > 0 && (
+          {unit.modelCount > 1 && (unit.body?.healthPerModel ?? 0) > 0 && (
             <StatRow
               icon="icon_stat_health_noframe"
               label={t("encyclopedia.healthPerModel")}
@@ -561,12 +574,12 @@ export default function UnitInfoPanel({
               >
                 <div className="wh-enc-ability-icon">
                   {skill.icon ? (
-                    <GameImage scope={ENCYCLOPEDIA_SCOPE} path={skill.icon} className="w-full h-full object-contain" />
+                    <GameImage scope={scope} path={skill.icon} className="w-full h-full object-contain" />
                   ) : (
                     <span className="text-[10px] opacity-50 px-0.5 text-center leading-tight">{skill.name.slice(0, 4)}</span>
                   )}
                   {abilityFrame && (
-                    <GameImage scope={ENCYCLOPEDIA_SCOPE} path={abilityFrame} className="wh-enc-ability-frame" />
+                    <GameImage scope={scope} path={abilityFrame} className="wh-enc-ability-frame" />
                   )}
                 </div>
               </WhTooltip>

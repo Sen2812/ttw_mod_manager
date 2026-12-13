@@ -12,14 +12,7 @@ import { SchemaIndex } from "../db/schema";
 import { Candidate, EffectiveRows, SourceSpec, Values, collectEffectiveRows, rowOf } from "./effective-tables";
 import { collectLoc } from "./loc-collector";
 import { ImageIndex } from "./image-index";
-import {
-  arcanumPortraitPaths,
-  arcanumUnitCardPaths,
-  baseUnitKeys,
-  cardPortraitPaths,
-  prologuePortraitCandidates,
-  siblingMinspecPaths,
-} from "./art-rules";
+import { arcanumUnitCardPaths, baseUnitKeys, resolveCharacterArt } from "./art-rules";
 
 /**
  * Mod preview: "new" (the mod adds it), "override" (the mod replaces a vanilla row),
@@ -228,9 +221,21 @@ export interface UnitInfo {
   campaign: UnitCampaign;
   attributes: UnitAttribute[];
   abilities: UnitAbility[];
-  /** Resolved ui path of the unit card icon / large portrait, "" when the art is not found. */
+  /**
+   * Unit card art: `ui/units/icons/…`. Empty when that slot is missing.
+   * Used by roster tiles and the detail panel when present.
+   */
   icon: string;
+  /**
+   * Info / enlarge art: `ui/units/infopics/…`. Empty when that slot is missing.
+   * Never filled from campaign portholes or other art types.
+   */
   portrait: string;
+  /**
+   * Lord/hero campaign portrait from that unit's own `general_portrait`
+   * (`ui/portraits/portholes|units/…`). Empty for regular units. Never copied into `icon`.
+   */
+  characterArt: string;
   iconCandidates: string[];
   portraitCandidates: string[];
 }
@@ -611,32 +616,6 @@ export function buildUnitInfos(
   const landChains = effective.chains.get("land_units_tables")!;
 
   const variantsByUnit = groupBy(effective, "unit_variants_tables", "unit");
-
-  // Character portraits come from the permission rows (unit -> general_portrait).
-  // Vanilla reuses some unit_card values across unrelated characters, so sharing is
-  // only allowed when a name or card maps to exactly one portrait.
-  const portraitsByUnit = new Map<string, string[]>();
-  for (const row of groupBy(effective, "units_custom_battle_permissions_tables", "unit").values()) {
-    for (const values of row) {
-      const unit = str(values.unit);
-      const portrait = str(values.general_portrait).replace(/\\/g, "/");
-      if (!unit || !portrait) continue;
-      const list = portraitsByUnit.get(unit) ?? [];
-      if (!list.includes(portrait)) list.push(portrait);
-      portraitsByUnit.set(unit, list);
-    }
-  }
-  const portraitsByName = new Map<string, Set<string>>();
-  const portraitsByCard = new Map<string, Set<string>>();
-  for (const [unit, paths] of portraitsByUnit) {
-    const landKey = str(mains.get(unit)?.values.land_unit);
-    for (const variant of variantsByUnit.get(landKey) ?? []) {
-      const name = str(variant.name);
-      if (name) addAll(portraitsByName, name, paths);
-      const card = str(variant.unit_card);
-      if (card && !card.toLowerCase().includes("placeholder")) addAll(portraitsByCard, card, paths);
-    }
-  }
   const attributesByGroup = groupBy(effective, "unit_attributes_to_groups_junctions_tables", "attribute_group");
   const abilitiesByLand = new Map<string, Candidate[]>();
   for (const candidate of effective.tables.get("land_units_to_unit_abilites_junctions_tables")?.values() ?? []) {
@@ -644,6 +623,34 @@ export function buildUnitInfos(
     const list = abilitiesByLand.get(landKey);
     if (list) list.push(candidate);
     else abilitiesByLand.set(landKey, [candidate]);
+  }
+
+  // Portrait paths declared on CB permissions (unit → general_portrait).
+  // Used only when resolving `characterArt` for lord/hero — never copied into unit-card `icon`.
+  const characterPortraitsByUnit = new Map<string, string[]>();
+  for (const row of groupBy(effective, "units_custom_battle_permissions_tables", "unit").values()) {
+    for (const values of row) {
+      const unit = str(values.unit);
+      const portrait = str(values.general_portrait).replace(/\\/g, "/");
+      if (!unit || !portrait) continue;
+      const list = characterPortraitsByUnit.get(unit) ?? [];
+      if (!list.includes(portrait)) list.push(portrait);
+      characterPortraitsByUnit.set(unit, list);
+    }
+  }
+  // Unambiguous shares: vanilla reuses one face across mount / school variants of the same character.
+  const portraitsByName = new Map<string, Set<string>>();
+  const portraitsByCard = new Map<string, Set<string>>();
+  for (const [unit, paths] of characterPortraitsByUnit) {
+    const caste = str(mains.get(unit)?.values.caste);
+    if (caste !== "lord" && caste !== "hero") continue;
+    const land = str(mains.get(unit)?.values.land_unit);
+    for (const variant of variantsByUnit.get(land) ?? []) {
+      const name = str(variant.name);
+      if (name) addAll(portraitsByName, name, paths);
+      const card = str(variant.unit_card);
+      if (card && !card.toLowerCase().includes("placeholder")) addAll(portraitsByCard, card, paths);
+    }
   }
 
   // Character mount entities: ancillary.category == mount && provided_bodyguard_unit == unit key.
@@ -695,8 +702,8 @@ export function buildUnitInfos(
     const armourRow = rowOf(effective, "unit_armour_types_tables", armourKey)?.values;
     const shieldRow = rowOf(effective, "unit_shield_types_tables", str(land.shield))?.values;
 
-    // Art: variants carry the unit card name; fall back to the land unit / unit key.
-    // Characters often point at the generic `placeholder` card; the game shows their portrait instead.
+    // Art slots from unit_variants.unit_card (skip placeholder); then land/unit key in the same folders.
+    // Campaign portholes are never candidates here — missing icon/infopic stays "".
     const cards: string[] = [];
     for (const variant of variantsByUnit.get(landKey) ?? []) {
       const card = str(variant.unit_card);
@@ -705,21 +712,6 @@ export function buildUnitInfos(
     for (const fallback of [landKey, key]) if (!cards.includes(fallback)) cards.push(fallback);
     const iconCandidates = cards.map((card) => `ui/units/icons/${card}.png`);
     const portraitCandidates = cards.map((card) => `ui/units/infopics/${card}.png`);
-
-    // Character portrait paths: this unit's own permissions first, then unambiguous shares.
-    const ownPortraits = portraitsByUnit.get(key) ?? [];
-    const sharedPortraits: string[] = [];
-    for (const variant of variantsByUnit.get(landKey) ?? []) {
-      const set = portraitsByName.get(str(variant.name));
-      if (set && set.size === 1) sharedPortraits.push(...set);
-    }
-    if (sharedPortraits.length === 0) {
-      for (const card of cards) {
-        const set = portraitsByCard.get(card);
-        if (set && set.size === 1) sharedPortraits.push(...set);
-      }
-    }
-    const portraitPaths = [...new Set([...ownPortraits, ...sharedPortraits])];
 
     const attributes: UnitAttribute[] = [];
     for (const row of attributesByGroup.get(str(land.attribute_group)) ?? []) {
@@ -754,57 +746,49 @@ export function buildUnitInfos(
       });
     }
 
-    // Art resolution order matches the game:
-    //   icon     → ui/units/icons/<unit_card> (roster / army card)
-    //   portrait → ui/units/infopics/<unit_card> (tall info art); never prefer square portholes first
-    // Variants (blessed, Rise of Ruin, summoned, MP) often ship no art of their own; they reuse their base unit's.
+    const caste = str(main.values.caste);
+    const isCharacter = caste === "lord" || caste === "hero";
+
+    // Explicit art slots (no cross-type substitution):
+    //   icon          → ui/units/icons/<unit_card>
+    //   portrait      → ui/units/infopics/<unit_card>
+    //   characterArt  → lord/hero general_portrait only (never written into icon)
     let resolvedPortrait = "";
     let resolvedIcon = "";
+    let resolvedCharacterArt = "";
     if (images) {
       const family = [...new Set([landKey, key, ...baseUnitKeys(key), ...baseUnitKeys(landKey)])].filter(Boolean);
       const familyIcons = family.map((k) => `ui/units/icons/${k}.png`);
       const familyInfopics = family.map((k) => `ui/units/infopics/${k}.png`);
-      const familyMinspec = family.flatMap((k) => [`ui/units/minspec_portholes/${k}.png`, `ui/units/minspec_portholes/${k}_0.png`]);
-      const portraitFolders = ["ui/portraits/units/", "ui/portraits/portholes/"];
       const arcanumCards = arcanumUnitCardPaths(images, key);
-      // Prefer real unit cards / infopics. Character portholes and hunt art are square and look broken
-      // when stretched into the tall roster / detail frames.
-      resolvedIcon = images.resolve(iconCandidates);
-      resolvedPortrait = images.resolve(portraitCandidates);
-      if (!resolvedIcon) resolvedIcon = images.resolve(familyIcons);
-      if (!resolvedPortrait) resolvedPortrait = images.resolve(familyInfopics);
-      if (!resolvedIcon) resolvedIcon = images.resolve(arcanumCards.icons);
-      if (!resolvedPortrait) resolvedPortrait = images.resolve(arcanumCards.infopics);
-      if (!resolvedPortrait) resolvedPortrait = images.resolve(portraitPaths);
-      if (!resolvedPortrait) {
-        resolvedPortrait = images.resolve(portraitPaths.map((p) => p.replace("/portholes/", "/units/")));
-      }
-      if (!resolvedPortrait) {
-        for (const p of portraitPaths) {
-          resolvedPortrait = images.findByFileName(p, portraitFolders);
-          if (resolvedPortrait) break;
+      resolvedIcon = images.resolve(iconCandidates)
+        || images.resolve(familyIcons)
+        || images.resolve(arcanumCards.icons);
+      resolvedPortrait = images.resolve(portraitCandidates)
+        || images.resolve(familyInfopics)
+        || images.resolve(arcanumCards.infopics);
+      if (isCharacter) {
+        const ownPortraits = characterPortraitsByUnit.get(key) ?? [];
+        const sharedPortraits: string[] = [];
+        for (const variant of variantsByUnit.get(landKey) ?? []) {
+          const set = portraitsByName.get(str(variant.name));
+          if (set && set.size === 1) sharedPortraits.push(...set);
         }
+        if (sharedPortraits.length === 0) {
+          for (const card of cards) {
+            const set = portraitsByCard.get(card);
+            if (set && set.size === 1) sharedPortraits.push(...set);
+          }
+        }
+        resolvedCharacterArt = resolveCharacterArt(images, {
+          unitKey: key,
+          landKey,
+          generalPortraits: [...new Set([...ownPortraits, ...sharedPortraits])],
+          cards,
+        });
       }
-      if (!resolvedIcon) {
-        resolvedIcon = images.resolve([
-          ...portraitPaths.map((p) => p.replace("/portholes/", "/units/")),
-          ...portraitPaths,
-          `ui/units/minspec_portholes/${landKey}.png`,
-        ]);
-      }
-      if (!resolvedIcon) resolvedIcon = images.resolve(familyMinspec);
-      if (!resolvedIcon) resolvedIcon = siblingMinspecPaths(images, key)[0] ?? "";
-      if (!resolvedPortrait) {
-        resolvedPortrait = images.resolve([
-          ...prologuePortraitCandidates(key),
-          ...cardPortraitPaths(images, cards),
-          ...arcanumPortraitPaths(images, key),
-        ]);
-      }
-      if (!resolvedIcon) resolvedIcon = resolvedPortrait;
     }
 
-    const caste = str(main.values.caste);
     const mountAnc = mountByUnit.get(key);
     const mountKey = str(land.mount);
     units.push({
@@ -859,6 +843,7 @@ export function buildUnitInfos(
       abilities,
       icon: resolvedIcon,
       portrait: resolvedPortrait,
+      characterArt: resolvedCharacterArt,
       iconCandidates,
       portraitCandidates,
     });

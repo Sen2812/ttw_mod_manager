@@ -72,7 +72,7 @@ function SectionTitle({ section }: { section: Section }) {
   return (
     <h3 className="wh-enc-section-title" style={background ? { backgroundImage: `url(${background})` } : { background: "#1d140e" }}>
       <span className="wh-title text-sm">{section.name}</span>
-      <span className="text-xs" style={{ color: "var(--wh-ink-dim)" }}>{section.units.length}</span>
+      <span className="text-xs wh-muted">{section.units.length}</span>
     </h3>
   );
 }
@@ -202,9 +202,9 @@ export default function RosterView({
             onToggleCompare={onToggleCompare}
           />
         ) : selectedSummary && detailLoading ? (
-          <p className="p-6 text-sm" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.loadingDetail")}</p>
+          <p className="p-6 text-sm wh-muted">{t("encyclopedia.loadingDetail")}</p>
         ) : (
-          <p className="p-6 text-sm" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.selectUnit")}</p>
+          <p className="p-6 text-sm wh-muted">{t("encyclopedia.selectUnit")}</p>
         )}
       </aside>
 
@@ -229,7 +229,7 @@ export default function RosterView({
                 key={filter}
                 onClick={() => onOriginChange(filter)}
                 disabled={filter !== "all" && originCounts[filter] === 0}
-                className={clsx("wh-chip disabled:opacity-40", origin === filter && "!border-[#d9b867] !text-[#fff0cf]")}
+                className={clsx("wh-chip disabled:opacity-40", origin === filter && "wh-chip-active")}
                 title={filter === "all" ? undefined : t(`encyclopedia.originHint.${filter}`)}
               >
                 {t(`encyclopedia.filter.${filter}`)} {originCounts[filter]}
@@ -240,7 +240,7 @@ export default function RosterView({
 
         <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
           {unitCount === 0 ? (
-            <p className="text-sm text-center py-10" style={{ color: "var(--wh-ink-dim)" }}>{t("encyclopedia.noMatch")}</p>
+            <p className="text-sm text-center py-10 wh-muted">{t("encyclopedia.noMatch")}</p>
           ) : (
             <div key={listKey} className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
               {virtualizer.getVirtualItems().map((row) => {

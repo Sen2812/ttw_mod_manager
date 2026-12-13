@@ -40,7 +40,8 @@
 :root,
 html[data-ui-font="system"] {
   --app-font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --app-font-display: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  /* Prefer a serif Latin face so titles still differ from body when CJK falls back to YaHei. */
+  --app-font-display: "Palatino Linotype", "Book Antiqua", Georgia, "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", serif;
 }
 
 html[data-ui-font="wenkai"] {
@@ -50,5 +51,5 @@ html[data-ui-font="wenkai"] {
 
 html[data-ui-font="yahei"] {
   --app-font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --app-font-display: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --app-font-display: "Palatino Linotype", "Book Antiqua", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", serif;
 }

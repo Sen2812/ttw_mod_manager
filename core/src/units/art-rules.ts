@@ -1,15 +1,15 @@
 /**
- * Portrait / unit-card art path rules.
+ * Unit art path rules (explicit slots — no cross-type substitution).
  *
- * Vanilla paths the encyclopedia uses (pack-relative, lower-case folders):
- * - Roster card (60×130): `ui/units/icons/<unit_variants.unit_card>.png`
- * - Info panel tall art:  `ui/units/infopics/<unit_variants.unit_card>.png`
- * - Category glyph:       `ui/common ui/unit_category_icons/<ui_unit_groupings.icon>.png`
- * - Ability icon:         `ui/battle ui/ability_icons/<unit_abilities.icon_name>.png`
- * - Stat / chrome icons:  `ui/skins/default/icon_stat_*.png`, frames, bars
- * - Character fallback:   `ui/portraits/portholes|units/...` then `ui/units/minspec_portholes/`
+ * Catalogue resolves:
+ * - `icon`          → `ui/units/icons/<unit_variants.unit_card>.png`
+ * - `portrait`      → `ui/units/infopics/<unit_variants.unit_card>.png`
+ * - `characterArt`  → lord/hero only: `general_portrait`, portrait-folder filename
+ *                     match, prologue skin, then minspec portholes (never written into `icon`)
  *
- * Each rule only adds candidates; a unit keeps its own art whenever it has any.
+ * Related chrome (not unit art slots):
+ * - Category glyph: `ui/common ui/unit_category_icons/…`
+ * - Ability icon:   `ui/battle ui/ability_icons/…`
  */
 
 import type { ImageIndex } from "./image-index";
@@ -96,6 +96,64 @@ export function prologuePortraitCandidates(key: string): string[] {
     `${KISLEV_SKIN}${name}_${String(slot + 1).padStart(3, "0")}_porthole_portrait.png`,
     `${KISLEV_SKIN}${name}_porthole_portrait.png`,
   ];
+}
+
+/** Paths derived from one `general_portrait` string (folder swap + filename rematch). */
+export function characterArtFromPortrait(images: ImageIndex, generalPortrait: string): string[] {
+  const candidates: string[] = [];
+  const normalized = generalPortrait.replace(/\\/g, "/").trim();
+  if (!normalized) return candidates;
+  candidates.push(normalized);
+  if (normalized.includes("/portholes/")) candidates.push(normalized.replace("/portholes/", "/units/"));
+  if (normalized.includes("/units/")) candidates.push(normalized.replace("/units/", "/portholes/"));
+  const byName = images.findByFileName(normalized, PORTRAIT_FOLDERS);
+  if (byName) candidates.push(byName);
+  return candidates;
+}
+
+export interface CharacterArtLookup {
+  unitKey: string;
+  landKey: string;
+  /** Own + unambiguously shared `general_portrait` paths. */
+  generalPortraits: string[];
+  /** Non-placeholder unit_card names for portrait-folder filename search. */
+  cards: string[];
+}
+
+/**
+ * Explicit lord/hero portrait candidates, in order:
+ * 1. `general_portrait` (+ portholes/units rematch)
+ * 2. portrait files named like the unit / land / card (CA prefix stripped)
+ * 3. Kislev prologue skin paths
+ * 4. `ui/units/minspec_portholes/` for this unit family
+ *
+ * Never returns unit-card icons or infopics — those stay on `icon` / `portrait`.
+ */
+export function characterArtCandidates(images: ImageIndex, lookup: CharacterArtLookup): string[] {
+  const candidates: string[] = [];
+  for (const portrait of lookup.generalPortraits) {
+    candidates.push(...characterArtFromPortrait(images, portrait));
+  }
+
+  const keys = [...new Set([lookup.unitKey, lookup.landKey, ...baseUnitKeys(lookup.unitKey), ...baseUnitKeys(lookup.landKey)])].filter(Boolean);
+  for (const key of keys) {
+    for (const name of cardPortraitNames(key)) {
+      const found = images.findByFileName(`${name}.png`, PORTRAIT_FOLDERS);
+      if (found) candidates.push(found);
+    }
+    candidates.push(`ui/units/minspec_portholes/${key}.png`, `ui/units/minspec_portholes/${key}_0.png`);
+  }
+  for (const card of lookup.cards) {
+    candidates.push(...cardPortraitPaths(images, [card]));
+  }
+  candidates.push(...prologuePortraitCandidates(lookup.unitKey));
+  candidates.push(...siblingMinspecPaths(images, lookup.unitKey));
+  return [...new Set(candidates.filter(Boolean))];
+}
+
+/** First existing character-portrait path, or "". */
+export function resolveCharacterArt(images: ImageIndex, lookup: CharacterArtLookup): string {
+  return images.resolve(characterArtCandidates(images, lookup));
 }
 
 /** The monster name in a Monster Arcanum unit key (`wh3_dlc27_nor_mon_chimera_monst_arcanum` -> `chimera`). */

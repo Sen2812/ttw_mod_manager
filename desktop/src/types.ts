@@ -27,8 +27,11 @@ export interface ModUnitsResult {
   ok: boolean;
   error?: string;
   errorCode?: UnitDataErrorCode;
-  units: UnitInfo[];
+  units: EncyclopediaUnit[];
   warnings: string[];
+  /** Vanilla skin paths for the shared encyclopedia-style panel. */
+  art?: Partial<Record<EncyclopediaSkinArt, string>>;
+  scale?: EncyclopediaStatScale;
 }
 
 /** Roster payload from the main process: summaries + absolute bar scale. */

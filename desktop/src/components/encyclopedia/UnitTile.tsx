@@ -4,7 +4,7 @@ import GameImage from "../units/GameImage";
 import { ENCYCLOPEDIA_SCOPE } from "./skin";
 
 /** Fields the roster card needs; full units and summaries both satisfy this. */
-export type UnitTileData = Pick<EncyclopediaUnitSummary, "key" | "name" | "mountName" | "icon" | "categoryIcon" | "tierIcon" | "recruitmentCost">;
+export type UnitTileData = Pick<EncyclopediaUnitSummary, "key" | "name" | "mountName" | "icon" | "characterArt" | "categoryIcon" | "tierIcon" | "recruitmentCost">;
 
 export interface UnitCardFrames {
   plain: string | null;
@@ -39,9 +39,9 @@ function UnitTile({ unit, selected, onSelect, frames }: UnitTileProps) {
       <div className="wh-enc-card-art">
         <GameImage
           scope={ENCYCLOPEDIA_SCOPE}
-          path={unit.icon}
+          path={unit.icon || unit.characterArt}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover"
+          className={`absolute inset-0 w-full h-full object-cover${unit.icon ? "" : " object-center"}`}
           fallback={<span className="absolute inset-0 flex items-center justify-center text-2xl wh-title opacity-40">{unit.name.slice(0, 1)}</span>}
         />
         {unit.categoryIcon && (
@@ -53,7 +53,7 @@ function UnitTile({ unit, selected, onSelect, frames }: UnitTileProps) {
       </div>
       <span
         className="wh-enc-card-name mt-1 block"
-        style={{ color: selected ? "#fff0cf" : "var(--wh-ink)" }}
+        style={{ color: selected ? "var(--wh-gold-bright)" : "var(--wh-ink)" }}
       >
         <span className="block break-words line-clamp-2">{unit.name}</span>
         {unit.mountName ? (
@@ -73,6 +73,7 @@ function tilePropsEqual(prev: UnitTileProps, next: UnitTileProps): boolean {
     prev.unit.name === next.unit.name &&
     prev.unit.mountName === next.unit.mountName &&
     prev.unit.icon === next.unit.icon &&
+    prev.unit.characterArt === next.unit.characterArt &&
     prev.unit.categoryIcon === next.unit.categoryIcon &&
     prev.unit.tierIcon === next.unit.tierIcon &&
     prev.unit.recruitmentCost === next.unit.recruitmentCost

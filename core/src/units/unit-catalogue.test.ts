@@ -76,6 +76,8 @@ beforeAll(() => {
     buildPfh5Pack([
       { name: "ui/units/icons/card_sword.png", data: PNG },
       { name: "ui/units/icons/card_new.png", data: PNG },
+      { name: "ui/units/infopics/card_new.png", data: PNG },
+      // Porthole art must not be used as an icon/infopic stand-in.
       { name: "ui/portraits/portholes/no_culture/m_new_0.png", data: PNG },
     ]),
   );
@@ -107,9 +109,9 @@ beforeAll(() => {
         ]),
         table("projectiles_explosions_tables", [{ key: "expl", detonation_damage: 40, detonation_damage_ap: 10, detonation_radius: 5.5, detonation_type: "shockwave" }]),
         table("unit_variants_tables", [{ faction: "", unit: "m_new", unit_card: "card_new" }]),
-        // Character portrait for the new unit; the unit card art is absent, so the panel must fall back to this.
+        // Non-character unit may still declare a porthole; caste gate keeps characterArt empty.
         table("units_custom_battle_permissions_tables", [
-          { faction: "wh_main_emp_empire", general_unit: "m_new", unit: "m_new", general_portrait: "ui\\portraits\\portholes\\no_culture\\m_new_0.png" },
+          { faction: "wh_main_emp_empire", general_unit: true, unit: "m_new", general_portrait: "ui\\portraits\\portholes\\no_culture\\m_new_0.png" },
         ]),
       ],
       {
@@ -206,14 +208,20 @@ describe("unit catalogue", () => {
         category: "arrow", minRange: 30, explosion: { damage: 40, apDamage: 10, radius: 5.5, kind: "shockwave" },
       });
       expect(created.icon).toBe("ui/units/icons/card_new.png");
-      expect(created.portrait).toBe("ui/portraits/portholes/no_culture/m_new_0.png");
+      expect(created.portrait).toBe("ui/units/infopics/card_new.png");
+      // Non-character: permissions porthole must not fill characterArt or icon.
+      expect(created.characterArt).toBe("");
       expect(catalogue.images!.read(created.icon)!.equals(PNG)).toBe(true);
+      expect(catalogue.images!.read(created.portrait)!.equals(PNG)).toBe(true);
 
       const changed = catalogue.units[1];
       expect(changed.name).toBe("Vanilla Sword");
       expect(changed.stats.morale).toBe(99);
       expect(changed.sourceChain).toEqual(["db.pack", "mod.pack"]);
       expect(changed.icon).toBe("ui/units/icons/card_sword.png");
+      // No infopic for this card → portrait stays empty (no porthole degradation).
+      expect(changed.portrait).toBe("");
+      expect(changed.characterArt).toBe("");
     } finally {
       catalogue.close();
     }

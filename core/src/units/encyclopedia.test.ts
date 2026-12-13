@@ -6,8 +6,9 @@ import { CellValue, encodeTable } from "../db/db-table";
 import { encodeLoc } from "../db/loc-file";
 import { SchemaIndex, TableDefinition, loadBundledSchema } from "../db/schema";
 import { buildPfh5Pack } from "../pack-file";
-import { buildEncyclopedia } from "./encyclopedia";
+import { buildEncyclopedia, buildModUnitPanel, UNASSIGNED_RACE } from "./encyclopedia";
 import { baseUnitKeys } from "./art-rules";
+import type { UnitInfo } from "./unit-catalogue";
 
 let schema: SchemaIndex;
 let dir: string;
@@ -55,7 +56,12 @@ beforeAll(() => {
       // Vanilla roster entries come from custom-battle permissions (not key-prefix heuristics).
       table("units_custom_battle_permissions_tables", [
         { unit: "wh_main_emp_inf_swordsmen", faction: "wh_main_emp_empire" },
-        { unit: "wh_main_emp_cha_general", faction: "wh_main_emp_empire" },
+        {
+          unit: "wh_main_emp_cha_general",
+          faction: "wh_main_emp_empire",
+          general_unit: true,
+          general_portrait: "ui\\portraits\\portholes\\wh_main_emp_empire\\emp_general_0.png",
+        },
       ]),
       table("ui_unit_groupings_tables", [{ key: "infantry_sword", parent_group: "infantry", icon: "infantry_sword" }]),
       table("unit_variants_tables", [{ faction: "", unit: "wh_main_emp_cha_general", unit_card: "placeholder" }]),
@@ -88,6 +94,7 @@ beforeAll(() => {
       { name: "ui/skins/default/unit_card_frame_plain.png", data: PNG },
       { name: "ui/skins/default/icon_factions.png", data: PNG },
       { name: "ui/units/icons/placeholder.png", data: PNG },
+      { name: "ui/portraits/portholes/wh_main_emp_empire/emp_general_0.png", data: PNG },
     ]),
   );
   fs.writeFileSync(
@@ -151,8 +158,17 @@ describe("unit encyclopedia", () => {
       expect(swordsmen.categoryIcon).toBe("ui/common ui/unit_category_icons/infantry_sword.png");
       expect(swordsmen.tierIcon).toBe("ui/skins/default/unit_tier_1.png");
 
-      // `{{tr:key}}` is expanded, and the generic placeholder card is not used as art.
-      expect(byKey.get("wh_main_emp_cha_general")).toMatchObject({ origin: "vanilla", section: "lord", name: "Swordsmen Captain", icon: "" });
+      // `{{tr:key}}` is expanded; placeholder card stays out of icon; lord face is characterArt.
+      expect(byKey.get("wh_main_emp_cha_general")).toMatchObject({
+        origin: "vanilla",
+        section: "lord",
+        name: "Swordsmen Captain",
+        icon: "",
+        portrait: "",
+        characterArt: "ui/portraits/portholes/wh_main_emp_empire/emp_general_0.png",
+      });
+      // Regular infantry must not pick up a character porthole.
+      expect(byKey.get("wh_main_emp_inf_swordsmen")!.characterArt).toBe("");
 
       const knight = byKey.get("my_knight")!;
       expect(knight.origin).toBe("new");
@@ -190,6 +206,25 @@ describe("unit encyclopedia", () => {
       expect(encyclopedia.units.every((u) => u.origin === "vanilla")).toBe(true);
       expect(encyclopedia.units.find((u) => u.key === "wh_main_emp_inf_swordsmen")!.stats.meleeAttack).toBe(30);
       expect(encyclopedia.images).toBeNull();
+    } finally {
+      encyclopedia.close();
+    }
+  });
+
+  it("panelizes mod units for the shared detail layout", () => {
+    const encyclopedia = buildEncyclopedia({ schema, dataDir: dir, language: "en", loadOrder: [path.join(dir, "mod.pack")] });
+    try {
+      const sample = encyclopedia.units[0] as UnitInfo;
+      const panel = buildModUnitPanel([sample], encyclopedia.images);
+      expect(panel.units).toHaveLength(1);
+      expect(panel.units[0].races).toEqual([UNASSIGNED_RACE]);
+      expect(panel.units[0].iconCandidates).toEqual([]);
+      expect(panel.units[0].portraitCandidates).toEqual([]);
+      expect(panel.units[0].categoryName).toBeTruthy();
+      // Fixture ui.pack only ships a few skin files; keys are still resolved ("" when missing).
+      expect(Object.keys(panel.art).length).toBeGreaterThan(10);
+      expect(panel.art).toHaveProperty("icon_stat_health");
+      expect(panel.art).toHaveProperty("ability_icon_frame_small");
     } finally {
       encyclopedia.close();
     }

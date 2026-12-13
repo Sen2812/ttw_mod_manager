@@ -140,6 +140,7 @@ export interface EncyclopediaUnitSummary {
   tierIcon: string;
   icon: string;
   portrait: string;
+  characterArt: string;
   recruitmentCost: number;
   upkeepCost: number;
   modelCount: number;
@@ -167,6 +168,37 @@ export type EncyclopediaStatScale = Record<
   | "attackInterval",
   number
 >;
+
+/**
+ * Skin chrome + panel fields for the per-mod unit preview, reusing the encyclopedia layout.
+ * Trims art-candidate lists so the IPC payload stays small.
+ */
+export function buildModUnitPanel(
+  units: UnitInfo[],
+  images: ImageIndex | null,
+): {
+  units: EncyclopediaUnit[];
+  art: Partial<Record<EncyclopediaSkinArt, string>>;
+} {
+  const resolve = (...paths: string[]) => (images ? images.resolve(paths) : "");
+  const art: Partial<Record<EncyclopediaSkinArt, string>> = {};
+  for (const name of ENCYCLOPEDIA_SKIN_ART) art[name] = resolve(ART_PATHS[name] ?? `${SKIN}${name}.png`);
+
+  const panelUnits = units.map((unit) => {
+    const groupKey = unit.group.replace(/\.png$/i, "");
+    return trimEncyclopediaUnit({
+      ...unit,
+      races: [UNASSIGNED_RACE],
+      section: unit.caste || "other",
+      sectionName: unit.casteName || unit.caste || "other",
+      categoryName: unit.casteName || unit.group,
+      categoryIcon: groupKey ? resolve(`ui/common ui/unit_category_icons/${groupKey}.png`) : "",
+      tierIcon: unit.tier >= 1 && unit.tier <= 5 ? resolve(`${SKIN}unit_tier_${unit.tier}.png`) : "",
+    });
+  });
+
+  return { units: panelUnits, art };
+}
 
 /** Absolute bar ceilings used by the encyclopedia panel and unit cards. */
 export const ENCYCLOPEDIA_STAT_SCALE: EncyclopediaStatScale = {
@@ -318,6 +350,7 @@ export function summarizeEncyclopediaUnit(unit: EncyclopediaUnit): EncyclopediaU
     tierIcon: unit.tierIcon,
     icon: unit.icon,
     portrait: unit.portrait,
+    characterArt: unit.characterArt,
     recruitmentCost: unit.recruitmentCost,
     upkeepCost: unit.upkeepCost,
     modelCount: unit.modelCount,
@@ -516,17 +549,18 @@ export function buildEncyclopedia(options: BuildEncyclopediaOptions): Encycloped
 function fillArtBySameName(units: EncyclopediaUnit[]): void {
   // "混沌术士（金属系）-融合混沌战马" is the same character as "混沌术士（金属系）": compare the part before a mount suffix.
   const nameOf = (unit: EncyclopediaUnit) => unit.name.split("-")[0].trim();
-  const artByName = new Map<string, { icon: string; portrait: string }>();
+  const artByName = new Map<string, { icon: string; portrait: string; characterArt: string }>();
   for (const unit of units) {
-    if (!nameOf(unit) || (!unit.icon && !unit.portrait) || artByName.has(nameOf(unit))) continue;
-    artByName.set(nameOf(unit), { icon: unit.icon, portrait: unit.portrait });
+    if (!nameOf(unit) || (!unit.icon && !unit.portrait && !unit.characterArt) || artByName.has(nameOf(unit))) continue;
+    artByName.set(nameOf(unit), { icon: unit.icon, portrait: unit.portrait, characterArt: unit.characterArt });
   }
   for (const unit of units) {
-    if (unit.icon || unit.portrait) continue;
+    if (unit.icon || unit.portrait || unit.characterArt) continue;
     const donor = artByName.get(nameOf(unit));
     if (donor) {
       unit.icon = donor.icon;
       unit.portrait = donor.portrait;
+      unit.characterArt = donor.characterArt;
     }
   }
 }

@@ -224,17 +224,17 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
           {race?.crest && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={race.crest} className="w-9 h-9 object-contain" />}
           <div className="min-w-0">
             <h2 className="wh-title text-lg leading-tight truncate">{race ? raceLabel(race) : t("encyclopedia.title")}</h2>
-            <p className="text-[11px] truncate" style={{ color: "var(--wh-ink-dim)" }}>
+            <p className="text-[11px] truncate wh-muted">
               {data
                 ? t("encyclopedia.summary", { mods: result?.modCount ?? 0, units: data.units.length, races: races.length })
                 : t("encyclopedia.subtitle")}
             </p>
           </div>
           <div className="flex-1" />
-          <div className="relative w-[280px]">
-            <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 opacity-50" />
+          <div className="wh-input-wrap w-[280px]">
+            <Search className="wh-input-icon" aria-hidden />
             <input
-              className="wh-input pl-7"
+              className="wh-input"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={race ? t("encyclopedia.searchUnits") : t("encyclopedia.searchAll")}
@@ -263,15 +263,15 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
         </header>
 
         {!data && !errorText && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ color: "var(--wh-ink-dim)" }}>
-            <Loader2 className="w-7 h-7 animate-spin" style={{ color: "var(--wh-gold)" }} />
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 wh-muted">
+            <Loader2 className="w-7 h-7 animate-spin wh-icon-gold" />
             <span className="text-sm">{t("encyclopedia.loading", { n: enabledModCount })}</span>
             <span className="text-xs opacity-70">{t("encyclopedia.loadingHint")}</span>
           </div>
         )}
         {errorText && !data && (
           <div className="flex-1 flex flex-col items-center justify-center gap-3">
-            <p className="text-sm" style={{ color: "#d6a08f" }}>{errorText}</p>
+            <p className="text-sm wh-danger-text">{errorText}</p>
             <button className="wh-enc-btn" onClick={() => void load(true)}>{t("encyclopedia.retry")}</button>
           </div>
         )}
@@ -308,7 +308,7 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
                 return (
                   <div key={key} className="wh-enc-compare-tray-item">
                     {unit?.icon ? (
-                      <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.icon} className="w-8 h-10 object-cover rounded-[2px]" alt="" />
+                      <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.icon || unit.characterArt} className="w-8 h-10 object-cover rounded-[2px]" alt="" />
                     ) : (
                       <span className="w-8 h-10 rounded-[2px] bg-black/30" />
                     )}
