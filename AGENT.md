@@ -11,7 +11,7 @@ Total War 系列模组管理器，monorepo 两包：
 | **core** | `core/` | 无 UI 的业务库 + CLI（TypeScript / Node.js） |
 | **desktop** | `desktop/` | Electron 桌面 GUI（React + Vite + Tailwind + Zustand） |
 
-**实际测试范围**：Windows 11 + Steam + **Warhammer III (`wh3`)**。`core` 注册了 9 款游戏定义，但 README 仅对外宣称 WH3；改其他游戏前先确认路径/启动逻辑。
+**实际测试范围**：Windows 11 + Steam + **Warhammer III (`wh3`)**。`core` 注册了 9 款游戏定义；UI/CLI 将非 `wh3` 标为 **experimental**，切换前会提示。`supportedOptions` 只保留已实现项（目前主要是 `SkipIntroMovies`）。
 
 ## 项目结构
 
@@ -19,26 +19,30 @@ Total War 系列模组管理器，monorepo 两包：
 ttw_mod_manager/
 ├── core/src/
 │   ├── types/              # Mod, Preset, GameDefinition, compat 类型
-│   ├── game-definitions/   # 内置 9 款游戏 + GameRegistry
-│   ├── mod-manager/        # 扫描、排序、预设、Workshop、依赖检测
-│   ├── pack-file/          # .pack 头部 / 索引读取
+│   ├── game-definitions/   # 内置 9 款游戏 + GameRegistry（仅 wh3 实测）
+│   ├── mod-manager/        # 扫描、排序、预设、Workshop、依赖、自动排序
+│   ├── pack-file/          # .pack 头 / 索引 / 读写与解压
+│   ├── db/                 # RPFM schema、DB 表、.loc（bundled WH3）
+│   ├── units/              # 单位面板、百科归类（仅 WH3）
 │   ├── config/             # mod-manager-config.json 持久化
 │   ├── compat/             # 文件级冲突 + 覆盖分析
-│   ├── launcher/           # used_mods.txt、CA Launcher 同步
+│   ├── launcher/           # used_mods.txt、跳过片头、内置功能、CA 同步
 │   ├── cli.ts              # CLI 入口
 │   └── index.ts            # 库公共导出
 ├── desktop/
 │   ├── src/                # React 渲染进程
 │   │   ├── App.tsx, store.ts
-│   │   ├── components/     # ModList, Sidebar, TopBar, SettingsPage 等
+│   │   ├── components/     # ModList, encyclopedia/, FeaturesPage, Settings 等
 │   │   ├── i18n/           # zh / en 双语
 │   │   └── types.ts        # window.api 类型（与 preload 对齐）
 │   ├── electron/
 │   │   ├── main.ts         # IPC 主进程、ModManager 生命周期
 │   │   ├── preload.cjs     # contextBridge → window.api
+│   │   ├── unit-preview.ts / units-worker.ts
 │   │   ├── steam-client.ts # fork steam-sub 子进程
 │   │   └── steam-sub.cjs   # steamworks 原生调用（Workshop）
 │   └── steamworks/         # steamworks.js 绑定 + steam_api64.dll
+├── mods/                   # 附属 Mod（不随安装包）；见 mods/README.md
 └── docs/screenshots/       # README 截图
 ```
 
@@ -69,7 +73,7 @@ cd desktop && npm run dist              # electron-builder → release/
 npx ts-node src/cli.ts help
 npx ts-node src/cli.ts list
 npx ts-node src/cli.ts preset list
-npx ts-node src/cli.ts game set wh3
+npx ts-node src/cli.ts game set wh3   # 默认 / 推荐；其他 ID 仅实验性
 ```
 
 ## 架构要点
@@ -146,13 +150,17 @@ React (renderer)  ←window.api→  preload.cjs  ←IPC→  main.ts  →  ModMan
 
 | 组件 | 用途 |
 |---|---|
-| `ModList` | 主列表、拖拽排序、启用/禁用 |
+| `ModList` | 主列表、拖拽排序、启用/禁用、自动排序 |
 | `Sidebar` | Profile 切换与管理 |
-| `TopBar` | 保存、启动、更新检查、设置入口 |
+| `TopBar` | 保存、启动、更新检查、百科导航、设置/功能入口 |
+| `EncyclopediaPage` | WH3 单位百科（对比、花名册） |
+| `ModUnitsModal` | 单 Mod 单位预览 |
+| `FeaturesPage` | 跳过片头、崩溃诊断等 |
 | `CompatPanel` | 覆盖/冲突详情 |
 | `ModDependencyModal` | 依赖查看 |
 | `ModUpdateModal` | Workshop 单项/批量更新 |
 | `SettingsPage` | 数据目录、偏好、路径 |
+| `AppUpdateDialog` | 应用内更新 |
 | `SteamStatusHint` | Steam 连接状态 |
 
 新增 UI 字符串必须同时更新 `desktop/src/i18n/locales/en.ts` 与 `zh.ts`。

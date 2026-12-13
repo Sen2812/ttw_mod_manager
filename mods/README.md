@@ -19,8 +19,7 @@ cd mods/wh3/ttw_campaign_helpers
 .\build.ps1
 ```
 
-需要本机 [RPFM CLI](https://github.com/FrodoWazEre/rpfm) 与 WH3 schema。可用环境变量 `TTW_RPFM_CLI` 指定 CLI 路径。
-
+需要本机 [RPFM CLI](https://github.com/FrodoWazEre/rpfm) 与 WH3 schema。查找顺序：`TTW_RPFM_CLI` → PATH 中的 `rpfm_cli` → 常见安装路径。改 `src/` 后须重新构建再启用。
 ### 使用
 
 1. 安装并**启用** MCT（常见包名含 `mod_configuration_tool`）

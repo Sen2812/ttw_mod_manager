@@ -112,9 +112,7 @@ export function applyPreset(
 
 export interface BisectOptions {
   /** Randomize which mods go into each half */
-  isRandom: boolean;
-  /** Ignore mod dependencies when splitting */
-  ignoreDependencies: boolean;
+  isRandom?: boolean;
 }
 
 export interface BisectResult {

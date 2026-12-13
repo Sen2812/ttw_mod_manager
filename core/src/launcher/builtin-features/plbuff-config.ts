@@ -21,18 +21,3 @@ export function normalizePlbuffOptions(raw?: Partial<PlbuffOptions>): PlbuffOpti
   }
   return out;
 }
-
-/** @deprecated Config Lua is no longer written by the manager. */
-export const UNIT_BUFFS_CONFIG_LUA_FILENAME = "ttw_unit_buffs_config.lua";
-/** @deprecated */
-export const PLBUFF_CONFIG_LUA_FILENAME = UNIT_BUFFS_CONFIG_LUA_FILENAME;
-
-/** @deprecated No-op retained for API compatibility. */
-export function writePlbuffConfigLua(): string {
-  return "";
-}
-
-/** @deprecated */
-export function getGameUserScriptsFolder(): string {
-  return "";
-}

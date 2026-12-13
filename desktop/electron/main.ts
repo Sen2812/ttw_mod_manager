@@ -27,7 +27,6 @@ import { findSteamPath as coreFindSteamPath } from "../../core/src/mod-manager/m
 import { syncModsToLauncher } from "../../core/src/launcher/launcher-sync";
 import { generateUsedModsContent } from "../../core/src/launcher/used-mods";
 import {
-  getBuiltinFeatureStatuses,
   prepareBuiltinFeaturesForLaunch,
   resolveBuiltinFeaturesResourcesRoot,
 } from "../../core/src/launcher/builtin-features";
@@ -148,15 +147,20 @@ async function ensureInit(): Promise<void> {
   await initPromise;
 }
 
+function toGameInfo(g: (typeof BUILTIN_GAMES)[number]) {
+  return {
+    id: g.id,
+    name: g.displayName,
+    supportedOptions: g.supportedOptions,
+    tested: g.id === "wh3",
+  };
+}
+
 function buildBootstrapPayload() {
   const ui = loadUiState();
   return {
     currentGame: mm.config.currentGame,
-    games: BUILTIN_GAMES.map(g => ({
-      id: g.id,
-      name: g.displayName,
-      supportedOptions: g.supportedOptions,
-    })),
+    games: BUILTIN_GAMES.map(toGameInfo),
     presets: mm.getPresets(),
     currentPresetName: mm.getActivePresetName(),
     folderPaths: mm.folderPaths,
@@ -1005,11 +1009,7 @@ function registerIpc() {
     const ui = loadUiState();
     return {
       currentGame: mm.config.currentGame,
-      games: BUILTIN_GAMES.map(g => ({
-      id: g.id,
-      name: g.displayName,
-      supportedOptions: g.supportedOptions,
-    })),
+      games: BUILTIN_GAMES.map(toGameInfo),
       presets: mm.getPresets(),
       currentPresetName: mm.getActivePresetName(),
       folderPaths: mm.folderPaths,
@@ -1068,22 +1068,6 @@ function registerIpc() {
     const folder = crashDiagnosticsRoot(dataDir);
     const err = await shell.openPath(folder);
     return { ok: !err, error: err || undefined, folder };
-  });
-
-  ipcMain.handle("get-builtin-features", async () => {
-    await ensureInit();
-    const gameDef = mm.currentGame;
-    if (!gameDef) {
-      return { features: [] as ReturnType<typeof getBuiltinFeatureStatuses> };
-    }
-    return {
-      features: getBuiltinFeatureStatuses({
-        gameId: gameDef.id,
-        supportedOptions: gameDef.supportedOptions,
-        preferences: mm.config.preferences,
-        introMoviePaths: gameDef.introMovies,
-      }),
-    };
   });
 
   ipcMain.handle("set-preferences", async (_e, patch: {
@@ -1549,7 +1533,7 @@ function registerIpc() {
         mods: mm.getMods(),
         presets: mm.getPresets(),
         folderPaths: mm.folderPaths,
-        game: { id: g, name: mm.currentGame?.displayName },
+        game: mm.currentGame ? toGameInfo(mm.currentGame) : { id: g, name: g, tested: g === "wh3" },
         subscribedWorkshopIds: mm.subscribedWorkshopIds,
       };
     } catch (e: any) {

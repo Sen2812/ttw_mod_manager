@@ -91,3 +91,7 @@ mods/**/*.pack
 
 # Legacy bundled feature packs (campaign helpers live under mods/)
 desktop/resources/builtin-features/**/*.pack
+
+# Local vanilla UI extracts / scratch images (not project source)
+vanilla_extract/
+no_watermark.jpg

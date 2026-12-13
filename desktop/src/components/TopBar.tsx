@@ -12,8 +12,10 @@ export default function TopBar() {
   const { games, currentGame, showGameMenu, setShowGameMenu, isLaunching, setIsLaunching, isScanning,
     mods, setMods, setCurrentGame, setPresets, setIsScanning, setFolderPaths,
     setShowSettingsPage, setShowFeaturesPage, isDirty, markClean, saveCurrentState, activeView, setActiveView } = useStore();
-  const currentGameName = games.find(g => g.id === currentGame)?.name ?? t("topbar.loading");
+  const currentGameInfo = games.find(g => g.id === currentGame);
+  const currentGameName = currentGameInfo?.name ?? t("topbar.loading");
   const [pendingGame, setPendingGame] = useState<{ id: string; name: string } | null>(null);
+  const [pendingExperimental, setPendingExperimental] = useState<{ id: string; name: string } | null>(null);
   const [showLaunchConfirm, setShowLaunchConfirm] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [gameSwitchError, setGameSwitchError] = useState<string | null>(null);
@@ -50,16 +52,24 @@ export default function TopBar() {
     } finally { setIsScanning(false); }
   };
 
-  const handleGameChange = (gameId: string) => {
-    setShowGameMenu(false);
-    if (gameId === currentGame) return;
-    const gameName = games.find(g => g.id === gameId)?.name ?? gameId;
-    // 有未保存修改时弹窗确认，避免丢失
+  const requestGameChange = (gameId: string, gameName: string) => {
     if (isDirty) {
       setPendingGame({ id: gameId, name: gameName });
       return;
     }
     doGameChange(gameId);
+  };
+
+  const handleGameChange = (gameId: string) => {
+    setShowGameMenu(false);
+    if (gameId === currentGame) return;
+    const game = games.find(g => g.id === gameId);
+    const gameName = game?.name ?? gameId;
+    if (game && game.tested === false) {
+      setPendingExperimental({ id: gameId, name: gameName });
+      return;
+    }
+    requestGameChange(gameId, gameName);
   };
 
   const doLaunch = async () => {
@@ -124,17 +134,28 @@ export default function TopBar() {
       <div className="relative">
         <button onClick={() => setShowGameMenu(!showGameMenu)}
           className="titlebar-no-drag btn-morandi-ghost flex items-center gap-1.5 !px-3 !py-1.5">
-          <span>{currentGameName}</span><ChevronDown className="w-3.5 h-3.5" />
+          <span>{currentGameName}</span>
+          {currentGameInfo?.tested === false && (
+            <span className="text-[10px] uppercase tracking-wide text-morandi-text-secondary">
+              {t("topbar.gameExperimental")}
+            </span>
+          )}
+          <ChevronDown className="w-3.5 h-3.5" />
         </button>
         {showGameMenu && (
           <>
             <div className="titlebar-no-drag fixed inset-0 z-40" onClick={() => setShowGameMenu(false)} />
-            <div className="titlebar-no-drag absolute top-full left-1/2 -translate-x-1/2 mt-1 z-50 menu-popover min-w-[180px]">
+            <div className="titlebar-no-drag absolute top-full left-1/2 -translate-x-1/2 mt-1 z-50 menu-popover min-w-[200px]">
               {games.map(game => (
                 <button key={game.id} onClick={() => handleGameChange(game.id)}
-                  className={clsx("menu-item",
+                  className={clsx("menu-item flex items-center justify-between gap-3",
                     game.id === currentGame && "menu-item-active")}>
-                  {game.name}
+                  <span>{game.name}</span>
+                  {game.tested === false && (
+                    <span className="text-[10px] uppercase tracking-wide text-morandi-text-secondary shrink-0">
+                      {t("topbar.gameExperimental")}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -214,6 +235,20 @@ export default function TopBar() {
         if (g) doGameChange(g.id);
       }}
       onCancel={() => setPendingGame(null)}
+    />
+
+    <ConfirmDialog
+      open={pendingExperimental !== null}
+      title={t("topbar.experimentalSwitchTitle")}
+      message={pendingExperimental ? t("topbar.experimentalSwitchMsg", { game: pendingExperimental.name }) : ""}
+      confirmText={t("topbar.experimentalSwitchConfirm")}
+      variant="warning"
+      onConfirm={() => {
+        const g = pendingExperimental;
+        setPendingExperimental(null);
+        if (g) requestGameChange(g.id, g.name);
+      }}
+      onCancel={() => setPendingExperimental(null)}
     />
 
     <ConfirmDialog

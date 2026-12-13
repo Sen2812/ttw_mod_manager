@@ -87,6 +87,8 @@ export interface GameInfo {
   id: string;
   name: string;
   supportedOptions?: string[];
+  /** True only for games this build has actually been tested against (currently WH3). */
+  tested?: boolean;
 }
 
 export interface AppConfigResponse {
@@ -270,15 +272,6 @@ declare global {
         isClosedOnPlay: boolean;
         isSkipIntroMoviesEnabled: boolean;
         isCrashDiagnosticsEnabled: boolean;
-      }>;
-      getBuiltinFeatures: () => Promise<{
-        features: Array<{
-          id: "skipIntro";
-          kind: "temp-pack" | "bundled-pack" | "external-pack";
-          available: boolean;
-          enabled: boolean;
-          bundled: boolean;
-        }>;
       }>;
       setPreferences: (patch: {
         isClosedOnPlay?: boolean;

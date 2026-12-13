@@ -1,15 +1,11 @@
 /**
  * @deprecated Import from ./builtin-features instead.
+ * Kept so older imports of PlbuffOptions / defaults still resolve.
  */
-export {
-  PLBUFF_PACK_NAME,
-  UNIT_BUFFS_PACK_NAME,
-  isPlbuffAvailable,
-} from "./builtin-features/plbuff";
-
 export {
   DEFAULT_PLBUFF_OPTIONS,
   normalizePlbuffOptions,
-  writePlbuffConfigLua,
   type PlbuffOptions,
 } from "./builtin-features/plbuff-config";
+
+export { CAMPAIGN_HELPERS_MOD_PACK_NAME } from "./builtin-features/plbuff";

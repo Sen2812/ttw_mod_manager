@@ -6,9 +6,24 @@ $schema = "$env:APPDATA\FrodoWazEre\rpfm\config\schemas\schema_wh3.ron"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src = Join-Path $root "src"
 $pack = Join-Path $root "ttw_campaign_helpers.pack"
-$rpfm = if ($env:TTW_RPFM_CLI) { $env:TTW_RPFM_CLI } else { "D:\Life\rpfm\rpfm_cli.exe" }
+$rpfm = $env:TTW_RPFM_CLI
+if (-not $rpfm) {
+  $fromPath = Get-Command rpfm_cli -ErrorAction SilentlyContinue
+  if ($fromPath) { $rpfm = $fromPath.Source }
+}
+if (-not $rpfm) {
+  foreach ($candidate in @(
+    "D:\Life\rpfm\rpfm_cli.exe",
+    "$env:LOCALAPPDATA\rpfm\rpfm_cli.exe",
+    "C:\Program Files\rpfm\rpfm_cli.exe"
+  )) {
+    if (Test-Path $candidate) { $rpfm = $candidate; break }
+  }
+}
 
-if (-not (Test-Path $rpfm)) { throw "RPFM CLI not found: $rpfm (set TTW_RPFM_CLI)" }
+if (-not $rpfm -or -not (Test-Path $rpfm)) {
+  throw "RPFM CLI not found. Install RPFM, add rpfm_cli to PATH, or set TTW_RPFM_CLI."
+}
 if (-not (Test-Path $schema)) { throw "WH3 schema not found: $schema" }
 if (-not (Test-Path $src)) { throw "Source folder missing: $src" }
 

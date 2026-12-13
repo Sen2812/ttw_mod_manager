@@ -12,6 +12,7 @@ import { useT } from "../i18n";
 import {
   GripVertical, Package, Info, ArrowDown, ArrowUp,
   AlertTriangle, DownloadCloud, RefreshCw, Loader2, FolderInput, X, Plus, ListOrdered,
+  ArrowLeftFromLine,
 } from "lucide-react";
 import clsx from "clsx";
 import type { Mod, ModConflictStats } from "../types";
@@ -665,6 +666,25 @@ export default function ModList() {
     }
   }, [markDirty, setMods, t]);
 
+  const handleDisableAll = useCallback(async () => {
+    const enabledCount = mods.filter((m) => m.isEnabled).length;
+    if (enabledCount === 0) return;
+    try {
+      const result = await window.api.disableAll();
+      if (Array.isArray(result)) {
+        setMods(result);
+        markDirty();
+        const remaining = result.filter((m) => m.isEnabled).length;
+        const moved = enabledCount - remaining;
+        if (moved > 0) {
+          setImportMessage(t("modlist.allOffResult", { n: moved }));
+        }
+      }
+    } catch (e) {
+      console.error("Failed to disable all mods:", e);
+    }
+  }, [mods, setMods, markDirty, t]);
+
   const handleCheckUpdates = useCallback(async () => {
     setIsCheckingUpdates(true);
     try {
@@ -867,6 +887,16 @@ export default function ModList() {
           </button>
         )}
         <div className="ml-auto shrink-0 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => { void handleDisableAll(); }}
+            disabled={isScanning || profileMods.length === 0}
+            className="btn-morandi-ghost text-xs flex items-center gap-1"
+            title={t("modlist.allOffHint")}
+          >
+            <ArrowLeftFromLine className="w-3.5 h-3.5" />
+            {t("modlist.allOff")}
+          </button>
           <button
             type="button"
             onClick={() => setAutoSortOpen(true)}

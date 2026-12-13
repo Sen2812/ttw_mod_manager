@@ -8,13 +8,16 @@ This project was built entirely with **Cursor**. If you run into any issues, fee
 
 ## Features
 
-- ~~**Multi-game support** — Warhammer 2, Three Kingdoms, Troy, Pharaoh, Rome 2, Shogun 2, and more~~ **Warhammer III**
+- **Warhammer III** (primary / tested). Other game IDs exist in core as experimental stubs only
 - **Profiles** — Create, rename, and switch mod presets; save changes explicitly
-- **Load order** — Drag-and-drop sorting with overwrite / conflict hints
+- **Load order** — Drag-and-drop sorting, auto-sort, overwrite / conflict hints
 - **Workshop integration** — Dependency warnings, category tags, update checks
 - **Launch game** — Writes `used_mods.txt` and starts the game executable
-- **Export / import order** — Share profile load order as JSON (`<profile-name>.json`). If you and your friends want to use this mod manager together, it might come in handy — maybe
+- **Built-in helpers** — Skip intro movies, crash-folder diagnostics (WH3)
+- **Unit preview & encyclopedia** — Per-mod unit cards and a full WH3 unit encyclopedia with compare
+- **Export / import order** — Share profile load order as JSON (`<profile-name>.json`)
 - **Unsaved changes guard** — Prompts before closing the app or launching with unsaved edits
+- **App updates** — In-app check / download for desktop releases
 - **Bilingual UI** — English and Chinese
 
 ## Screenshots
@@ -25,7 +28,7 @@ This project was built entirely with **Cursor**. If you run into any issues, fee
 
 - **Node.js** 24+ and npm
 - **Steam** with at least one supported Total War title installed
-- **Windows** (primary target; Linux launch path exists in core)
+- **Windows** (primary target; Linux launch path exists in core but is untested)
 
 ## Getting Started
 
@@ -62,30 +65,34 @@ npm run build
 ttw_mod_manager/
 ├── core/          # Mod manager library + CLI
 ├── desktop/       # Electron desktop app (React UI)
+├── mods/          # Companion mods (not shipped in the installer)
 └── docs/
-    └── screenshots/   # Place README screenshots here
+    └── screenshots/
 ```
 
 | Package | Description |
 |---------|-------------|
-| [`core/`](./core/) | Game discovery, mod scanning, presets, pack reading, launcher helpers, CLI |
-| [`desktop/`](./desktop/) | GUI: mod list, profiles, settings, game launch |
+| [`core/`](./core/) | Game discovery, mod scanning, presets, pack/DB reading, unit catalogue, launcher helpers, CLI |
+| [`desktop/`](./desktop/) | GUI: mod list, profiles, encyclopedia, settings, features, game launch |
+| [`mods/`](./mods/) | Optional WH3 companion packs (e.g. campaign helpers); build separately |
 
-See [`core/README.md`](./core/README.md) for CLI usage and library API.
+See [`core/README.md`](./core/README.md) for CLI usage and library API. Agent conventions: [`AGENT.md`](./AGENT.md).
 
 ## Supported Games
 
-| ID | Game |
-|----|------|
-| `wh3` | Total War: Warhammer III |
-| ~~`wh2`~~ | ~~Total War: Warhammer II~~ |
-| ~~`threeKingdoms`~~ | ~~Total War: Three Kingdoms~~ |
-| ~~`troy`~~ | ~~A Total War Saga: Troy~~ |
-| ~~`pharaoh`~~ | ~~Total War: Pharaoh~~ |
-| ~~`dynasties`~~ | ~~Total War: Pharaoh Dynasties~~ |
-| ~~`attila`~~ | ~~Total War: Attila~~ |
-| ~~`rome2`~~ | ~~Total War: Rome II~~ |
-| ~~`shogun2`~~ | ~~Total War: Shogun 2~~ |
+| ID | Game | Status |
+|----|------|--------|
+| `wh3` | Total War: Warhammer III | **Tested** |
+| `wh2` | Total War: Warhammer II | Experimental (paths only) |
+| `threeKingdoms` | Total War: Three Kingdoms | Experimental |
+| `troy` | A Total War Saga: Troy | Experimental |
+| `pharaoh` | Total War: Pharaoh | Experimental |
+| `dynasties` | Total War: Pharaoh Dynasties | Experimental |
+| `attila` | Total War: Attila | Experimental |
+| `rome2` | Total War: Rome II | Experimental |
+| `shogun2` | Total War: Shogun 2 | Experimental |
+
+Unit encyclopedia / DB-backed preview require WH3 schemas and only run for `wh3`.
 
 ## License
 

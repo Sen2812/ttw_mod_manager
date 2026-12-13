@@ -25,7 +25,8 @@ export const WH3: GameDefinition = {
     "movies\\startup_movie_03.ca_vp8",
     "movies\\startup_movie_04.ca_vp8",
   ],
-  supportedOptions: ["MakeUnitsGenerals", "SkipIntroMovies", "ScriptLogging", "AutoStartCustomBattle"],
+  /** Only options the manager actually implements. */
+  supportedOptions: ["SkipIntroMovies"],
 };
 
 export const WH2: GameDefinition = {
@@ -41,7 +42,7 @@ export const WH2: GameDefinition = {
   packWithDBTablesName: "data.pack",
   vanillaPacksData: [{ name: "data.pack" }],
   introMovies: [],
-  supportedOptions: ["ScriptLogging"],
+  supportedOptions: [],
 };
 
 export const THREE_KINGDOMS: GameDefinition = {
@@ -57,7 +58,7 @@ export const THREE_KINGDOMS: GameDefinition = {
   packWithDBTablesName: "database.pack",
   vanillaPacksData: [{ name: "data.pack" }, { name: "database.pack" }],
   introMovies: ["movies\\startup_movie_01.ca_vp8", "movies\\startup_movie_02.ca_vp8"],
-  supportedOptions: ["SkipIntroMovies", "ScriptLogging"],
+  supportedOptions: ["SkipIntroMovies"],
 };
 
 export const ATTILA: GameDefinition = {
@@ -73,7 +74,7 @@ export const ATTILA: GameDefinition = {
   packWithDBTablesName: "data.pack",
   vanillaPacksData: [{ name: "data.pack" }],
   introMovies: [],
-  supportedOptions: ["ScriptLogging"],
+  supportedOptions: [],
 };
 
 export const TROY: GameDefinition = {
@@ -89,7 +90,7 @@ export const TROY: GameDefinition = {
   packWithDBTablesName: "data.pack",
   vanillaPacksData: [{ name: "data.pack" }],
   introMovies: [],
-  supportedOptions: ["ScriptLogging"],
+  supportedOptions: [],
 };
 
 export const PHARAOH: GameDefinition = {
@@ -105,7 +106,7 @@ export const PHARAOH: GameDefinition = {
   packWithDBTablesName: "data.pack",
   vanillaPacksData: [{ name: "data.pack" }],
   introMovies: [],
-  supportedOptions: ["ScriptLogging"],
+  supportedOptions: [],
 };
 
 export const DYNASTIES: GameDefinition = {
@@ -121,7 +122,7 @@ export const DYNASTIES: GameDefinition = {
   packWithDBTablesName: "data_db.pack",
   vanillaPacksData: [{ name: "data_db.pack" }],
   introMovies: [],
-  supportedOptions: ["ScriptLogging"],
+  supportedOptions: [],
 };
 
 export const ROME2: GameDefinition = {

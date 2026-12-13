@@ -1,8 +1,8 @@
 # Mod Manager Core
 
-**可运行的** Total War Mod 管理器核心库 + CLI 工具。
+Total War Mod 管理器核心库 + CLI。零 UI 依赖，可在 Node.js 中独立运行。
 
-从 WH3-Mod-Manager 提取，零 UI 依赖，可在 Node.js 环境中独立运行。
+**实测范围**：Windows + Steam + **Warhammer III (`wh3`)**。其他游戏 ID 可注册与发现路径，但未充分验证。
 
 ## 快速开始
 
@@ -35,10 +35,11 @@ npx ts-node src/cli.ts scan
 npx ts-node src/cli.ts preset list
 npx ts-node src/cli.ts preset create "My Modpack"
 npx ts-node src/cli.ts preset apply "My Modpack"
+npx ts-node src/cli.ts preset bisect          # 将当前启用 mod 拆成两个调试预设
 
-# 切换游戏
+# 切换游戏（默认 / 推荐 wh3）
 npx ts-node src/cli.ts game list
-npx ts-node src/cli.ts game set wh2
+npx ts-node src/cli.ts game set wh3
 
 # 查看状态
 npx ts-node src/cli.ts info
@@ -48,33 +49,17 @@ npx ts-node src/cli.ts info
 
 ```
 core/src/
-├── types/                  # 类型定义
-│   ├── mod.ts              # Mod, Preset
-│   ├── game.ts             # GameDefinition, SupportedGame
-│   ├── pack.ts             # Pack, PackedFile, SchemaField
-│   └── compat.ts           # 碰撞检测类型
-│
-├── game-definitions/       # 游戏注册表
-│   ├── registry.ts         # GameRegistry 类
-│   └── builtin-games.ts    # 9 款全战游戏定义
-│
-├── mod-manager/            # 核心业务逻辑
-│   ├── mod-discovery.ts    # 文件系统扫描 + Steam 路径发现
-│   ├── mod-sorting.ts      # 12 种排序策略 + 过滤
-│   ├── preset-manager.ts   # 预设 CRUD/应用/二分调试
-│   └── mod-manager.ts      # ModManager 主类 (编排层)
-│
-├── pack-file/              # Pack 文件读取
-│   ├── pack-header-reader.ts   # 头部解析器
-│   └── node-binary-reader.ts   # Node.js 二进制读取实现
-│
-├── config/                 # 配置持久化
-│   └── config-manager.ts   # 去抖写入、原子保存
-│
+├── types/                  # Mod, Preset, GameDefinition, pack/compat 类型
+├── game-definitions/       # 内置游戏定义 + GameRegistry
+├── mod-manager/            # 扫描、排序、预设、Workshop、依赖、自动排序
+├── pack-file/              # .pack 头/索引/读写与解压
+├── db/                     # RPFM schema、DB 表、.loc（bundled WH3 schema）
+├── units/                  # 单位面板推导、百科归类（仅 WH3）
+├── config/                 # mod-manager-config.json 持久化
 ├── compat/                 # 文件级覆盖分析
-│   └── overwrite-detector.ts
-│
-└── cli.ts                  # CLI 入口 (可直接运行)
+├── launcher/               # used_mods.txt、跳过片头、内置功能、CA 同步
+├── cli.ts                  # CLI 入口
+└── index.ts                # 库公共导出
 ```
 
 ## 作为库使用
@@ -87,50 +72,44 @@ const mm = new ModManager({
   log: console.log,
 });
 
-// 初始化（自动检测 Steam 路径、扫描 mod）
 await mm.init();
 
-// 列出 mod
 const mods = mm.getMods();
 console.log(`Found ${mods.length} mods`);
 
-// 操作 mod
 mm.enableMod("my_mod.pack");
 mm.disableMod("another_mod.pack");
 mm.setModLoadOrder("my_mod.pack", 0);
 
-// 预设
 mm.createPreset("My Modpack");
 mm.applyPreset("My Modpack");
 
-// 切换游戏
-await mm.setGame("wh2");
+await mm.setGame("wh3");
 ```
 
 ## 核心能力
 
 | 能力 | 说明 |
 |------|------|
-| **游戏自动发现** | 自动从 Steam 注册表/libraryfolders.vdf 找到所有游戏安装路径 |
-| **Mod 扫描** | 扫描 data/、data/modding/、Workshop content/ 三个目录 |
-| **Pack 头部读取** | 读取 .pack 文件头部，获取依赖关系和 movie 标记 |
-| **排序/过滤** | 12 种排序策略 + 正则过滤 |
-| **预设管理** | 创建/应用/删除/更新预设，支持二分调试 |
-| **配置持久化** | 去抖写入、原子保存、备份 |
+| **游戏自动发现** | Steam 注册表 / `libraryfolders.vdf` 找安装路径 |
+| **Mod 扫描** | `data/`、`data/modding/`、Workshop content |
+| **Pack 读取** | 头部元数据、文件索引、条目解压（zstd/LZ4）；PFH5 写入 |
+| **排序/过滤** | 名称、添加时间、加载顺序、预设顺序、启用状态；正则过滤 |
+| **预设管理** | 创建 / 应用 / 删除 / 重命名；Profile 顺序导入导出 |
+| **配置持久化** | 去抖写入；Windows 桌面端用直接 `writeFile`（避开 rename 权限问题） |
 | **覆盖分析** | 启用 mod 间文件覆盖检测 |
-| **多游戏支持** | 9 款全战游戏，可通过注册表扩展 |
+| **Workshop** | 依赖、订阅、更新状态（经注入的 Steam fetcher） |
+| **单位数据（WH3）** | schema + 加载顺序合并 DB → 单位卡 / 百科 |
+| **启动辅助** | `used_mods.txt`、跳过片头 pack、CA Launcher 同步 |
 
-## 从原项目提取的代码量
+## 测试
 
-| 来源文件 | 提取行数 | 目标文件 |
-|----------|----------|----------|
-| `supportedGames.ts` | ~200 行 | `game-definitions/` |
-| `modSortingHelpers.ts` | ~150 行 | `mod-sorting.ts` |
-| `modsHelpers.ts` | ~50 行 | `mod-sorting.ts` |
-| `appSlice.ts` (preset 相关) | ~400 行 | `preset-manager.ts` |
-| `appConfigFunctions.ts` | ~150 行 | `config-manager.ts` |
-| `modFunctions.ts` (discovery) | ~200 行 | `mod-discovery.ts` |
-| `packFileHandler.ts` | ~50 行 | `pack-header-reader.ts` |
-| `modCompat/` | ~100 行 | `overwrite-detector.ts` |
-| **新增** (CLI + ModManager) | ~800 行 | `cli.ts` + `mod-manager.ts` |
-| **总计** | ~2876 行 | |
+```bash
+npm test
+```
+
+有测覆盖：`pack-file`、`db`、`units`。真实游戏数据测试可选，设 `WH3_DATA_DIR`（及可选 `WH3_WORKSHOP_DIR`）。
+
+## 版本
+
+本包版本见 `package.json`（与 desktop 安装包版本号独立）。

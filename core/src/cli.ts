@@ -23,6 +23,7 @@ import { SupportedGame, SUPPORTED_GAMES } from "./types";
 import { gameRegistry, BUILTIN_GAMES } from "./game-definitions";
 import { sortByEnabled, sortByLoadOrder, filterMods } from "./mod-manager/mod-sorting";
 import { collectWorkshopTagsFromMods } from "./mod-manager/category-utils";
+import { createBisectPresets } from "./mod-manager/preset-manager";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -188,8 +189,26 @@ async function cmdPreset(mm: ModManager, args: string[]) {
     return;
   }
 
+  if (subcmd === "bisect") {
+    const enabled = mm.getEnabledMods();
+    if (enabled.length < 2) {
+      console.log(`${C.red}Need at least 2 enabled mods to bisect.${C.reset}`);
+      return;
+    }
+    const isRandom = args.includes("--random");
+    const { firstPreset, secondPreset } = createBisectPresets(mm.getMods(), { isRandom });
+    const gameId = mm.config.currentGame;
+    if (!mm.config.gamePresets[gameId]) mm.config.gamePresets[gameId] = [];
+    mm.config.gamePresets[gameId].push(firstPreset, secondPreset);
+    await mm.saveConfig();
+    console.log(`${C.green}Created bisect presets:${C.reset}`);
+    console.log(`  ${C.cyan}${firstPreset.name}${C.reset} — ${firstPreset.mods.length} mods`);
+    console.log(`  ${C.cyan}${secondPreset.name}${C.reset} — ${secondPreset.mods.length} mods`);
+    return;
+  }
+
   console.log(`${C.red}Unknown preset command: ${subcmd}${C.reset}`);
-  console.log(`Available: list, create, apply, delete, update`);
+  console.log(`Available: list, create, apply, delete, update, bisect`);
 }
 
 async function cmdGame(mm: ModManager, args: string[]) {
@@ -199,7 +218,8 @@ async function cmdGame(mm: ModManager, args: string[]) {
     console.log(`\n${C.bold}=== Supported Games ===${C.reset}\n`);
     for (const game of BUILTIN_GAMES) {
       const current = game.id === mm.config.currentGame ? `${C.green} ◀ current${C.reset}` : "";
-      console.log(`  ${C.cyan}${game.id.padEnd(15)}${C.reset} ${game.displayName}${current}`);
+      const tested = game.id === "wh3" ? "" : `${C.yellow} (experimental)${C.reset}`;
+      console.log(`  ${C.cyan}${game.id.padEnd(15)}${C.reset} ${game.displayName}${tested}${current}`);
     }
     return;
   }
@@ -259,6 +279,7 @@ ${C.cyan}Commands:${C.reset}
   preset apply <name>   Apply a preset
   preset delete <name>  Delete a preset
   preset update <name>  Update preset with current state
+  preset bisect [--random]  Split enabled mods into two debug presets
 
   game list             List supported games
   game set <id>         Switch to a different game
@@ -269,7 +290,8 @@ ${C.cyan}Examples:${C.reset}
   mod-manager list ui
   mod-manager enable "Better Camera"
   mod-manager preset create "My Modpack"
-  mod-manager game set wh2
+  mod-manager preset bisect
+  mod-manager game set wh3
 `);
 }
 

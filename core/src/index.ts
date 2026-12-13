@@ -23,8 +23,8 @@
  * mm.createPreset("My Modpack");
  * mm.applyPreset("My Modpack");
  *
- * // Switch games
- * await mm.setGame("wh2");
+ * // Switch games (wh3 is the tested default)
+ * await mm.setGame("wh3");
  * ```
  */
 
@@ -76,13 +76,7 @@ export {
   prepareBuiltinFeaturesForLaunch,
   normalizePlbuffOptions,
   DEFAULT_PLBUFF_OPTIONS,
-  writePlbuffConfigLua,
   resolveBuiltinFeaturesResourcesRoot,
-  bundledFeaturePackExists,
-  UNIT_BUFFS_SCRIPT_PACK_NAME,
-  UNIT_BUFFS_DB_PACK_NAME,
-  UNIT_BUFFS_PACK_NAME,
-  PLBUFF_PACK_NAME,
   CAMPAIGN_HELPERS_MOD_PACK_NAME,
   START_GAME_PACK_NAME,
   START_GAME_PACK_DIR,

@@ -38,7 +38,6 @@ const api = {
   importProfileOrder: (mods) => ipcRenderer.invoke("import-profile-order", mods),
   getDataDir: () => ipcRenderer.invoke("get-data-dir"),
   getPreferences: () => ipcRenderer.invoke("get-preferences"),
-  getBuiltinFeatures: () => ipcRenderer.invoke("get-builtin-features"),
   setPreferences: (patch) => ipcRenderer.invoke("set-preferences", patch),
   getCrashDiagnostics: () => ipcRenderer.invoke("get-crash-diagnostics"),
   openCrashDiagnosticsFolder: () => ipcRenderer.invoke("open-crash-diagnostics-folder"),
