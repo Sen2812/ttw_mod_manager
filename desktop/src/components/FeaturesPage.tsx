@@ -104,7 +104,7 @@ export default function FeaturesPage() {
   return (
     <div className="modal-shell">
       <div className="modal-backdrop" onClick={() => setShowFeaturesPage(false)} />
-      <div className="modal-panel w-[520px] max-h-[85vh] overflow-hidden flex flex-col">
+      <div className="modal-panel w-[520px] overflow-hidden flex flex-col">
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-morandi-text flex-1 flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-morandi-accent" />

@@ -84,7 +84,7 @@ export default function CompatPanel() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="modal-backdrop" onClick={handleClose} />
-      <div className="modal-panel w-[640px] max-w-[95vw] max-h-[78vh] flex flex-col overflow-hidden">
+      <div className="modal-panel w-[640px] max-h-[calc(78vh/var(--ui-scale,1))] flex flex-col overflow-hidden">
         <div className="modal-header">
           <div className="thumb-morandi-sm">
             {mod?.imgPath ? (

@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import { LanguageToggle } from "./LanguageToggle";
+import { UI_FONT_OPTIONS, useUiFontStore, isUiFontId } from "../ui-font";
+import { UI_SCALE_OPTIONS, useUiScaleStore, isUiScaleId } from "../ui-scale";
 import { X, FolderOpen, Copy, Check, RefreshCw, Gamepad2, Download } from "lucide-react";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -15,6 +17,10 @@ function formatPath(base: string, ...parts: string[]): string {
 export default function SettingsPage() {
   const t = useT();
   const { showSettingsPage, setShowSettingsPage, currentGame, games, folderPaths, hydrateFromBootstrap } = useStore();
+  const fontId = useUiFontStore((s) => s.fontId);
+  const setFontId = useUiFontStore((s) => s.setFontId);
+  const scaleId = useUiScaleStore((s) => s.scaleId);
+  const setScaleId = useUiScaleStore((s) => s.setScaleId);
   const [dataDir, setDataDir] = useState<string>("");
   const [presetsPath, setPresetsPath] = useState<string>("");
   const [configPath, setConfigPath] = useState<string>("");
@@ -135,7 +141,7 @@ export default function SettingsPage() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="modal-backdrop" onClick={() => setShowSettingsPage(false)} />
-      <div className="modal-panel w-[520px] max-h-[80vh] overflow-hidden flex flex-col">
+      <div className="modal-panel w-[520px] max-h-[calc(80vh/var(--ui-scale,1))] overflow-hidden flex flex-col">
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-morandi-text flex-1">{t("settings.title")}</h2>
           <button onClick={() => setShowSettingsPage(false)} className="modal-close-btn">
@@ -151,6 +157,50 @@ export default function SettingsPage() {
             <p className="section-desc">{t("settings.languageDesc")}</p>
             <div className="surface-muted p-4">
               <LanguageToggle />
+            </div>
+          </div>
+
+          {/* Font Section */}
+          <div>
+            <h3 className="section-title">{t("settings.font")}</h3>
+            <div className="surface-muted p-4">
+              <select
+                className="select-morandi"
+                value={fontId}
+                aria-label={t("settings.font")}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (isUiFontId(next)) setFontId(next);
+                }}
+              >
+                {UI_FONT_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {t(option.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Scale Section */}
+          <div>
+            <h3 className="section-title">{t("settings.scale")}</h3>
+            <div className="surface-muted p-4">
+              <select
+                className="select-morandi"
+                value={scaleId}
+                aria-label={t("settings.scale")}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (isUiScaleId(next)) setScaleId(next);
+                }}
+              >
+                {UI_SCALE_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 

@@ -43,7 +43,7 @@ export default function ModDependencyModal() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="modal-backdrop" onClick={close} />
-      <div className="modal-panel w-[560px] max-w-[95vw] max-h-[75vh] flex flex-col overflow-hidden">
+      <div className="modal-panel w-[560px] max-h-[calc(75vh/var(--ui-scale,1))] flex flex-col overflow-hidden">
         <div className="modal-header">
           <div className="thumb-morandi-sm">
             {mod.imgPath ? (

@@ -63,7 +63,7 @@ export default function ModUpdateModal() {
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center">
         <div className="modal-backdrop" onClick={close} />
-        <div className="modal-panel w-[480px] max-w-[95vw] flex flex-col overflow-hidden">
+        <div className="modal-panel w-[480px] flex flex-col overflow-hidden">
           <div className="modal-header">
             <div className="thumb-morandi-sm">
               {mod.imgPath ? (

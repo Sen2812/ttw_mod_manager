@@ -27,7 +27,9 @@ export default {
           hover: "#F0EAE3",
         },
       },
-      fontFamily: { sans: ["Inter", "Noto Sans SC", "-apple-system", "BlinkMacSystemFont", "sans-serif"] },
+      fontFamily: {
+        sans: ["var(--app-font)"],
+      },
       boxShadow: {
         morandi: "0 1px 3px rgba(74, 69, 64, 0.06)",
         "morandi-md": "0 4px 12px rgba(74, 69, 64, 0.08)",

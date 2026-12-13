@@ -118,7 +118,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
     <>
     <div className="modal-shell">
       <div className="modal-backdrop" onClick={unsubscribeBusy ? undefined : onClose} />
-      <div className="modal-panel w-[480px] max-h-[85vh] overflow-hidden flex flex-col">
+      <div className="modal-panel w-[680px] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="modal-header">
           <h2 className="text-base font-semibold text-morandi-text truncate pr-4 flex-1">{displayName}</h2>
@@ -290,25 +290,25 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
         </div>
 
         {/* Footer */}
-        <div className="modal-footer flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="modal-footer flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {workshopUrl && (
-              <button onClick={handleOpenWorkshop} className="btn-morandi-ghost text-xs flex items-center gap-1.5">
-                <ExternalLink className="w-3.5 h-3.5" />
+              <button onClick={handleOpenWorkshop} className="btn-morandi-ghost text-xs flex items-center gap-1.5 whitespace-nowrap">
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 {t("moddetail.openWorkshop")}
               </button>
             )}
-            <button onClick={handleOpenFolder} className="btn-morandi-ghost text-xs flex items-center gap-1.5">
-              <FolderOpen className="w-3.5 h-3.5" />
+            <button onClick={handleOpenFolder} className="btn-morandi-ghost text-xs flex items-center gap-1.5 whitespace-nowrap">
+              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
               {t("moddetail.openFolder")}
             </button>
             {canViewUnits && (
               <button
                 onClick={() => setUnitsOpen(true)}
-                className="btn-morandi-ghost text-xs flex items-center gap-1.5"
+                className="btn-morandi-ghost text-xs flex items-center gap-1.5 whitespace-nowrap"
                 title={t("moddetail.viewUnitsHint")}
               >
-                <Swords className="w-3.5 h-3.5" />
+                <Swords className="w-3.5 h-3.5 shrink-0" />
                 {t("moddetail.viewUnits")}
               </button>
             )}
@@ -316,27 +316,27 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
               <button
                 onClick={() => setUnsubscribeConfirmOpen(true)}
                 disabled={unsubscribeBusy}
-                className="btn-morandi-ghost text-xs flex items-center gap-1.5 text-morandi-danger hover:text-morandi-danger"
+                className="btn-morandi-ghost text-xs flex items-center gap-1.5 whitespace-nowrap text-morandi-danger hover:text-morandi-danger"
                 title={t("moddetail.unsubscribeHint")}
               >
                 {unsubscribeBusy
-                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  : <BookmarkMinus className="w-3.5 h-3.5" />}
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  : <BookmarkMinus className="w-3.5 h-3.5 shrink-0" />}
                 {t("moddetail.unsubscribe")}
               </button>
             )}
             {canDeleteLocal && (
               <button
                 onClick={() => setDeleteConfirmOpen(true)}
-                className="btn-morandi-ghost text-xs flex items-center gap-1.5 text-morandi-danger hover:text-morandi-danger"
+                className="btn-morandi-ghost text-xs flex items-center gap-1.5 whitespace-nowrap text-morandi-danger hover:text-morandi-danger"
                 title={t("moddetail.deleteLocalHint")}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 {t("moddetail.deleteLocal")}
               </button>
             )}
           </div>
-          <button onClick={onClose} disabled={unsubscribeBusy} className="btn-morandi text-xs">
+          <button onClick={onClose} disabled={unsubscribeBusy} className="btn-morandi text-xs whitespace-nowrap shrink-0 ml-auto">
             {t("common.close")}
           </button>
         </div>

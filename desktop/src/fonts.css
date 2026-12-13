@@ -1,0 +1,54 @@
+/* Bundled LXGW WenKai Lite (霞鹜文楷轻便版) — SIL OFL 1.1, see public/fonts/OFL.txt */
+
+@font-face {
+  font-family: "LXGW WenKai Lite";
+  src: url("/fonts/LXGWWenKaiLite-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "LXGW WenKai Lite";
+  src: url("/fonts/LXGWWenKaiLite-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* UI uses font-semibold (600); map to Medium so weights stay local. */
+@font-face {
+  font-family: "LXGW WenKai Lite";
+  src: url("/fonts/LXGWWenKaiLite-Medium.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "LXGW WenKai Lite";
+  src: url("/fonts/LXGWWenKaiLite-Medium.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * Active stack is selected via <html data-ui-font="..."> (see ui-font.ts).
+ * --app-font: body / controls; --app-font-display: encyclopedia titles.
+ */
+:root,
+html[data-ui-font="system"] {
+  --app-font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --app-font-display: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+}
+
+html[data-ui-font="wenkai"] {
+  --app-font: "LXGW WenKai Lite", "霞鹜文楷 轻便版", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --app-font-display: "LXGW WenKai Lite", "霞鹜文楷 轻便版", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+html[data-ui-font="yahei"] {
+  --app-font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --app-font-display: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+}

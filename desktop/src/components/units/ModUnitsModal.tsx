@@ -79,7 +79,7 @@ export default function ModUnitsModal({ mod, onClose }: ModUnitsModalProps) {
   return createPortal(
     <div className="modal-shell">
       <div className="modal-backdrop" onClick={onClose} />
-      <div className="wh-panel relative z-10 w-[1040px] max-w-[96vw] h-[720px] max-h-[92vh] rounded-md flex flex-col overflow-hidden">
+      <div className="wh-panel relative z-10 w-[1040px] max-w-[calc(96vw/var(--ui-scale,1))] h-[720px] max-h-[calc(92vh/var(--ui-scale,1))] rounded-md flex flex-col overflow-hidden">
         <div className="flex items-center gap-3 px-5 py-3 shrink-0" style={{ borderBottom: "1px solid #3b2f1b" }}>
           <Swords className="w-4 h-4" style={{ color: "var(--wh-gold)" }} />
           <h2 className="wh-title text-base flex-1 truncate">

@@ -4,7 +4,10 @@
 
 @layer base {
   * { -webkit-app-region: no-drag; }
-  body { font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif; user-select: none; }
+  body {
+    font-family: var(--app-font);
+    user-select: none;
+  }
   /* Descendants must be drag too. A global no-drag rule otherwise punches holes
      in the title bar, so a double-click only restores the window on empty gaps. */
   .titlebar-drag,
@@ -151,6 +154,9 @@
   .modal-shell { @apply fixed inset-0 z-50 flex items-center justify-center; }
   .modal-panel {
     @apply relative z-10 bg-morandi-card rounded-xl border border-morandi-border-light shadow-morandi animate-[modalIn_200ms_ease-out];
+    /* zoom scales the whole tree; divide vw/vh so modals still fit the window */
+    max-width: calc(92vw / var(--ui-scale, 1));
+    max-height: calc(85vh / var(--ui-scale, 1));
   }
   .modal-header { @apply flex items-center gap-3 px-5 py-3.5 border-b border-morandi-border-light shrink-0; }
   .modal-footer { @apply px-5 py-3 border-t border-morandi-border-light shrink-0; }
@@ -289,7 +295,7 @@
   border-right: 1px solid #3b2f1b;
 }
 .wh-title {
-  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", "Noto Serif SC", Georgia, serif;
+  font-family: var(--app-font-display);
   color: var(--wh-gold);
   letter-spacing: 0.04em;
   text-shadow: 0 1px 0 #000;
@@ -602,7 +608,7 @@
 }
 .wh-enc-section-label {
   margin: 0 0 8px;
-  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", "Noto Serif SC", Georgia, serif;
+  font-family: var(--app-font-display);
   font-size: 11px;
   letter-spacing: 0.1em;
   color: var(--wh-gold);
@@ -676,7 +682,7 @@
   animation: whTooltipIn 120ms ease-out;
 }
 .wh-tooltip-title {
-  font-family: "Cinzel", "Noto Serif SC", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  font-family: var(--app-font-display);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -690,7 +696,7 @@
   border-top: 1px solid rgba(138, 109, 56, 0.45);
 }
 .wh-tooltip-body {
-  font-family: "Noto Sans SC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-family: var(--app-font);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.65;
@@ -810,14 +816,14 @@
   align-items: center;
   justify-content: center;
   border: 1px solid #5a4630;
-  font-family: "Cinzel", "Noto Serif SC", Georgia, serif;
+  font-family: var(--app-font-display);
   color: var(--wh-ink-dim);
   flex-shrink: 0;
 }
 .wh-enc-compare-section th {
   padding: 14px 10px 6px;
   text-align: left;
-  font-family: "Cinzel", "Noto Serif SC", Georgia, serif;
+  font-family: var(--app-font-display);
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
