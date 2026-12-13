@@ -1,14 +1,16 @@
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 
-export const MOD_ROW_ESTIMATE_PX = 84;
+/** Fixed row height for both catalog and profile lists (py-2.5 + 40px thumb + tags line). */
+export const MOD_ROW_PX = 76;
 
 export function useModListVirtualizer(count: number, scrollRef: RefObject<HTMLDivElement | null>) {
   return useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => MOD_ROW_ESTIMATE_PX,
-    overscan: 10,
+    estimateSize: () => MOD_ROW_PX,
+    // Enough to hide mount/unmount; higher values cost more DnD/sortable work on the profile side.
+    overscan: 6,
   });
 }
 
@@ -38,10 +40,12 @@ export function VirtualModRows<T>({
 
   if (items.length === 0) return null;
 
+  const totalSize = virtualizer.getTotalSize();
+
   return (
     <div
       className="relative w-full"
-      style={{ height: `${virtualizer.getTotalSize()}px` }}
+      style={{ height: `${totalSize}px`, contain: "strict" }}
     >
       {virtualItems.map(virtualRow => {
         const item = items[virtualRow.index];
@@ -49,9 +53,12 @@ export function VirtualModRows<T>({
           <div
             key={getItemKey(item, virtualRow.index)}
             data-index={virtualRow.index}
-            ref={virtualizer.measureElement}
             className="absolute left-0 top-0 w-full"
-            style={{ transform: `translateY(${virtualRow.start}px)` }}
+            style={{
+              height: `${MOD_ROW_PX}px`,
+              transform: `translate3d(0, ${virtualRow.start}px, 0)`,
+              contain: "layout paint style",
+            }}
           >
             {renderItem(item, virtualRow.index)}
           </div>

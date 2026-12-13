@@ -139,6 +139,8 @@ export const zh: Record<string, string> = {
   "modlist.moveUpHint": "上移一位。更靠上的 Mod 更容易被下面的覆盖。",
   "modlist.moveDownHint": "下移一位。更靠下的 Mod 在游戏里更优先生效。",
   "modlist.allOn": "全部启用",
+  "modlist.allOnHint": "把左侧未启用的 Mod 全部移到右侧。改完后需手动保存才会真正生效。",
+  "modlist.allOnResult": "已启用 {n} 个 Mod。请保存以保留此更改。",
   "modlist.allOff": "全部取消启用",
   "modlist.allOffHint": "把右侧已启用的 Mod 全部移回左侧。改完后需手动保存才会真正生效。",
   "modlist.allOffResult": "已取消启用 {n} 个 Mod。请保存以保留此更改。",

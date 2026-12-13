@@ -139,6 +139,8 @@ export const en: Record<string, string> = {
   "modlist.moveUpHint": "Move up one row. Mods higher up are easier for later mods to overwrite.",
   "modlist.moveDownHint": "Move down one row. Mods lower in the list take priority in game.",
   "modlist.allOn": "Enable all",
+  "modlist.allOnHint": "Move every disabled mod to the right. Save afterwards to keep the change.",
+  "modlist.allOnResult": "Enabled {n} mod(s). Save to keep this change.",
   "modlist.allOff": "Disable all",
   "modlist.allOffHint": "Move every enabled mod back to the left. Save afterwards to keep the change.",
   "modlist.allOffResult": "Disabled {n} mod(s). Save to keep this change.",

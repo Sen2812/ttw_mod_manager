@@ -41,9 +41,26 @@ export function useWorkshopTitlePrefetch(mods: Mod[]) {
     try {
       const result = await window.api.fetchWorkshopTitles(batch);
       if (result?.mods) {
-        latest = result.mods;
-        modsRef.current = result.mods;
-        setMods(result.mods);
+        // Patch only rows whose title changed so memo'd list rows keep stable references.
+        const incoming = new Map(result.mods.map((mod) => [mod.name, mod]));
+        const prev = modsRef.current;
+        let changed = false;
+        const merged = prev.map((mod) => {
+          const next = incoming.get(mod.name);
+          if (!next) return mod;
+          if (
+            next.humanName === mod.humanName
+            && next.imgPath === mod.imgPath
+            && next.lastChanged === mod.lastChanged
+          ) {
+            return mod;
+          }
+          changed = true;
+          return { ...mod, ...next };
+        });
+        latest = changed ? merged : prev;
+        modsRef.current = latest;
+        if (changed) setMods(latest);
       }
     } catch (e) {
       console.error("Failed to fetch workshop titles:", e);

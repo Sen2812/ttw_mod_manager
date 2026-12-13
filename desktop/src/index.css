@@ -114,11 +114,13 @@
   }
   .list-row-catalog {
     @apply flex items-start gap-3 px-4 py-2.5 border-b border-morandi-border-light
-    transition-colors duration-150 cursor-pointer hover:bg-morandi-hover/70 bg-morandi-page/35;
+    transition-colors duration-150 cursor-pointer hover:bg-morandi-hover/70 bg-morandi-page/35
+    h-[76px] overflow-hidden box-border;
   }
   .list-row-profile {
     @apply flex items-start gap-3 px-4 py-2.5 border-b border-morandi-border-light
-    transition-colors duration-150 cursor-pointer hover:bg-morandi-hover/70 bg-morandi-card;
+    transition-colors duration-150 cursor-pointer hover:bg-morandi-hover/70 bg-morandi-card
+    h-[76px] overflow-hidden box-border;
   }
   .list-row-highlight { @apply bg-morandi-accent-light/15; }
 

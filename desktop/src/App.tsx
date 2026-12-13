@@ -18,14 +18,47 @@ import { enabledModsSignature } from "./utils/enabled-mods-signature";
 
 const EncyclopediaPage = lazy(() => import("./components/encyclopedia/EncyclopediaPage"));
 
+function sameModRow(a: Mod, b: Mod): boolean {
+  return a === b
+    || (
+      a.name === b.name
+      && a.isEnabled === b.isEnabled
+      && a.loadOrder === b.loadOrder
+      && a.humanName === b.humanName
+      && a.imgPath === b.imgPath
+      && a.lastChanged === b.lastChanged
+      && a.lastChangedLocal === b.lastChangedLocal
+      && a.pendingDownload === b.pendingDownload
+      && a.size === b.size
+      && a.subbedTime === b.subbedTime
+      && a.importedAt === b.importedAt
+    );
+}
+
+/** Prefer previous object identity when a background refresh did not change a row. */
+function mergeModsPreservingRefs(prev: Mod[], next: Mod[]): Mod[] {
+  if (prev.length === 0) return next;
+  const prevByName = new Map(prev.map((mod) => [mod.name, mod]));
+  let changed = prev.length !== next.length;
+  const merged = next.map((mod) => {
+    const old = prevByName.get(mod.name);
+    if (old && sameModRow(old, mod)) return old;
+    changed = true;
+    return mod;
+  });
+  return changed ? merged : prev;
+}
+
 function applyModsPayload(
   payload: { mods?: Mod[]; subscribedWorkshopIds?: string[] },
   setMods: (m: Mod[]) => void,
 ) {
   if (!Array.isArray(payload.mods)) return;
-  setMods(payload.mods);
+  const prev = useStore.getState().mods;
+  const merged = mergeModsPreservingRefs(prev, payload.mods);
+  setMods(merged);
   useStore.setState({
-    originalMods: payload.mods,
+    originalMods: merged,
     subscribedWorkshopIds: payload.subscribedWorkshopIds ?? [],
   });
 }

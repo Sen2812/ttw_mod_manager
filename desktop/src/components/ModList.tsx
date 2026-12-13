@@ -12,7 +12,7 @@ import { useT } from "../i18n";
 import {
   GripVertical, Package, Info, ArrowDown, ArrowUp,
   AlertTriangle, DownloadCloud, RefreshCw, Loader2, FolderInput, X, Plus, ListOrdered,
-  ArrowLeftFromLine,
+  ArrowLeftFromLine, ArrowRightFromLine,
 } from "lucide-react";
 import clsx from "clsx";
 import type { Mod, ModConflictStats } from "../types";
@@ -86,19 +86,19 @@ function isAwaitingDownloadOnly(mod: Mod): boolean {
 
 interface ModRowActionsProps {
   mod: Mod;
-  allMods: Mod[];
   inProfile: boolean;
   dependencyIssueCount: number;
   hasUpdate: boolean;
   overwriteStats?: ModConflictStats;
+  overwriteTooltip?: string;
   onShowCompat: (modName: string) => void;
   onShowDependency: (modName: string) => void;
   onShowUpdate: (modName: string) => void;
   onRequestDownload: (mod: Mod) => void;
 }
 
-function ModRowActions({
-  mod, allMods, inProfile, dependencyIssueCount, hasUpdate, overwriteStats,
+const ModRowActions = memo(function ModRowActions({
+  mod, overwriteTooltip, inProfile, dependencyIssueCount, hasUpdate, overwriteStats,
   onShowCompat, onShowDependency, onShowUpdate, onRequestDownload,
 }: ModRowActionsProps) {
   const t = useT();
@@ -142,7 +142,7 @@ function ModRowActions({
         <button
           onClick={(e) => { e.stopPropagation(); onShowCompat(mod.name); }}
           className="chip-neutral gap-1"
-          title={buildOverwriteTooltip(t, overwriteStats, allMods)}
+          title={overwriteTooltip}
         >
           {overwriteStats.wins > 0 && (
             <span className="chip-success">{t("modlist.overwriteActiveShort", { n: overwriteStats.wins })}</span>
@@ -154,7 +154,7 @@ function ModRowActions({
       )}
     </div>
   );
-}
+});
 
 interface ModRowMetaProps {
   mod: Mod;
@@ -162,19 +162,24 @@ interface ModRowMetaProps {
   addedTimeLabel?: string;
 }
 
-function ModRowMeta({ mod, emphasized, addedTimeLabel }: ModRowMetaProps) {
+const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }: ModRowMetaProps) {
   const displayName = getModDisplayName(mod);
   const workshopTags = getModWorkshopTags(mod);
+  const thumbSrc = mod.imgPath ? `file:///${mod.imgPath.replace(/\\/g, "/")}` : null;
 
   return (
     <>
       <div className="thumb-morandi">
-        {mod.imgPath ? (
+        {thumbSrc ? (
           <img
-            src={`file:///${mod.imgPath.replace(/\\/g, "/")}`}
+            src={thumbSrc}
             className="w-full h-full object-cover"
-            alt={displayName}
-            loading="lazy"
+            alt=""
+            width={40}
+            height={40}
+            // Virtual rows only mount when visible — lazy would blank then flash.
+            loading="eager"
+            decoding="async"
             draggable={false}
             onError={(e) => {
               (e.target as HTMLImageElement).style.display = "none";
@@ -182,7 +187,7 @@ function ModRowMeta({ mod, emphasized, addedTimeLabel }: ModRowMetaProps) {
             }}
           />
         ) : null}
-        <Package className={clsx("w-5 h-5 text-morandi-text-muted", mod.imgPath && "hidden")} />
+        <Package className={clsx("w-5 h-5 text-morandi-text-muted", thumbSrc && "hidden")} />
       </div>
       <div className="flex-1 min-w-0">
         <div className={clsx(
@@ -196,12 +201,12 @@ function ModRowMeta({ mod, emphasized, addedTimeLabel }: ModRowMetaProps) {
           workshopTags={workshopTags}
         />
         {addedTimeLabel && (
-          <div className="text-[11px] text-morandi-text-muted mt-0.5">{addedTimeLabel}</div>
+          <div className="text-[11px] text-morandi-text-muted mt-0.5 truncate">{addedTimeLabel}</div>
         )}
       </div>
     </>
   );
-}
+});
 
 function formatCatalogAddedTime(mod: Mod, t: (key: string) => string): string | undefined {
   const time = modAddedTime(mod);
@@ -212,7 +217,6 @@ function formatCatalogAddedTime(mod: Mod, t: (key: string) => string): string | 
 
 interface CatalogModRowProps {
   mod: Mod;
-  allMods: Mod[];
   onAddToProfile: (mod: Mod) => void;
   onShowDetail: (mod: Mod) => void;
   onShowCompat: (modName: string) => void;
@@ -225,7 +229,7 @@ interface CatalogModRowProps {
 }
 
 const CatalogModRow = memo(function CatalogModRow({
-  mod, allMods, onAddToProfile, onShowDetail, onShowCompat, onShowDependency, onShowUpdate, onRequestDownload,
+  mod, onAddToProfile, onShowDetail, onShowCompat, onShowDependency, onShowUpdate, onRequestDownload,
   dependencyIssueCount, hasUpdate, showAddedTime,
 }: CatalogModRowProps) {
   const t = useT();
@@ -249,7 +253,6 @@ const CatalogModRow = memo(function CatalogModRow({
       <div className="shrink-0 self-start mt-1">
         <ModRowActions
           mod={mod}
-          allMods={allMods}
           inProfile={false}
           dependencyIssueCount={dependencyIssueCount}
           hasUpdate={hasUpdate}
@@ -285,8 +288,8 @@ const CatalogModRow = memo(function CatalogModRow({
 
 interface ProfileModRowProps {
   mod: Mod;
-  allMods: Mod[];
   overwriteStats?: ModConflictStats;
+  overwriteTooltip?: string;
   onShowDetail: (mod: Mod) => void;
   onShowCompat: (modName: string) => void;
   onShowDependency: (modName: string) => void;
@@ -302,7 +305,7 @@ interface ProfileModRowProps {
 }
 
 const ProfileModRow = memo(function ProfileModRow({
-  mod, allMods, overwriteStats, onShowDetail, onShowCompat, onShowDependency, onShowUpdate, onRequestDownload, onRemove,
+  mod, overwriteStats, overwriteTooltip, onShowDetail, onShowCompat, onShowDependency, onShowUpdate, onRequestDownload, onRemove,
   onMoveUp, onMoveDown,
   dependencyIssueCount, hasUpdate,
   isAtListTop, isAtListBottom,
@@ -312,8 +315,14 @@ const ProfileModRow = memo(function ProfileModRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: profileId(mod.name),
     data: { kind: "profile", modName: mod.name },
+    // Virtualized lists remount rows constantly; layout animation causes scroll flicker.
+    animateLayoutChanges: () => false,
   });
-  const style = { transform: CSS.Transform.toString(transform), transition };
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    // Only animate while actively dragging; idle remounts must not tween.
+    transition: isDragging ? transition : undefined,
+  };
 
   return (
     <div
@@ -371,11 +380,11 @@ const ProfileModRow = memo(function ProfileModRow({
       <div className="shrink-0 self-start mt-1">
         <ModRowActions
           mod={mod}
-          allMods={allMods}
           inProfile
           dependencyIssueCount={dependencyIssueCount}
           hasUpdate={hasUpdate}
           overwriteStats={overwriteStats}
+          overwriteTooltip={overwriteTooltip}
           onShowCompat={onShowCompat}
           onShowDependency={onShowDependency}
           onShowUpdate={onShowUpdate}
@@ -666,6 +675,29 @@ export default function ModList() {
     }
   }, [markDirty, setMods, t]);
 
+  const handleEnableAll = useCallback(async () => {
+    const disabledCount = mods.filter((m) => !m.isEnabled).length;
+    if (disabledCount === 0) return;
+    try {
+      const result = await window.api.enableAll();
+      const nextMods = Array.isArray(result) ? result : result?.mods;
+      if (!Array.isArray(nextMods)) return;
+      setMods(nextMods);
+      markDirty();
+      const enabledNow = nextMods.filter((m) => m.isEnabled).length;
+      const previousEnabled = mods.filter((m) => m.isEnabled).length;
+      const moved = enabledNow - previousEnabled;
+      const skipped = Array.isArray(result) ? [] : (result?.skipped ?? []);
+      if (skipped.length > 0) {
+        setImportMessage(t("modlist.enableAllSkipped", { n: skipped.length }));
+      } else if (moved > 0) {
+        setImportMessage(t("modlist.allOnResult", { n: moved }));
+      }
+    } catch (e) {
+      console.error("Failed to enable all mods:", e);
+    }
+  }, [mods, setMods, markDirty, t]);
+
   const handleDisableAll = useCallback(async () => {
     const enabledCount = mods.filter((m) => m.isEnabled).length;
     if (enabledCount === 0) return;
@@ -822,13 +854,29 @@ export default function ModList() {
     return () => clearTimeout(handle);
   }, [enabledSignature, refreshOverwriteStats]);
 
-  const sharedRowProps = {
+  const sharedRowProps = useMemo(() => ({
     onShowDetail: handleShowDetail,
     onShowCompat: handleShowCompat,
     onShowDependency: handleShowDependency,
     onShowUpdate: handleShowUpdate,
     onRequestDownload: handleRequestDownload,
-  };
+  }), [handleShowDetail, handleShowCompat, handleShowDependency, handleShowUpdate, handleRequestDownload]);
+
+  const profileSortableIds = useMemo(
+    () => profileMods.map((m) => profileId(m.name)),
+    [profileMods],
+  );
+
+  const overwriteTooltips = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (!overwriteStatsMap) return map;
+    for (const [name, stats] of Object.entries(overwriteStatsMap)) {
+      if (stats.wins > 0 || stats.losses > 0) {
+        map[name] = buildOverwriteTooltip(t, stats, mods);
+      }
+    }
+    return map;
+  }, [overwriteStatsMap, mods, t]);
 
   const catalogScrollRef = useRef<HTMLDivElement>(null);
   const profileScrollRef = useRef<HTMLDivElement>(null);
@@ -887,6 +935,16 @@ export default function ModList() {
           </button>
         )}
         <div className="ml-auto shrink-0 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => { void handleEnableAll(); }}
+            disabled={isScanning || catalogMods.length === 0}
+            className="btn-morandi-ghost text-xs flex items-center gap-1"
+            title={t("modlist.allOnHint")}
+          >
+            <ArrowRightFromLine className="w-3.5 h-3.5" />
+            {t("modlist.allOn")}
+          </button>
           <button
             type="button"
             onClick={() => { void handleDisableAll(); }}
@@ -973,7 +1031,6 @@ export default function ModList() {
                 renderItem={(mod) => (
                   <CatalogModRow
                     mod={mod}
-                    allMods={mods}
                     onAddToProfile={handleAddFromCatalog}
                     {...sharedRowProps}
                     dependencyIssueCount={0}
@@ -995,7 +1052,7 @@ export default function ModList() {
               <div className="h-full" />
             ) : undefined}
           >
-            <SortableContext items={profileMods.map(m => profileId(m.name))} strategy={verticalListSortingStrategy}>
+            <SortableContext items={profileSortableIds} strategy={verticalListSortingStrategy}>
               {profileMods.length > 0 && (
                 <VirtualModRows
                   virtualizer={profileVirtualizer}
@@ -1005,8 +1062,8 @@ export default function ModList() {
                   renderItem={(mod) => (
                     <ProfileModRow
                       mod={mod}
-                      allMods={mods}
                       overwriteStats={overwriteStatsMap?.[mod.name]}
+                      overwriteTooltip={overwriteTooltips[mod.name]}
                       {...sharedRowProps}
                       onRemove={removeModFromProfile}
                       onMoveUp={handleMoveUp}

@@ -87,7 +87,7 @@ export default function ModRowTags({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1 mt-1">
+    <div className="flex flex-nowrap items-center gap-1 mt-1 overflow-hidden">
       {sourceBadge}
       {workshopPills}
     </div>
