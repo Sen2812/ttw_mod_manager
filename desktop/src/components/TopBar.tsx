@@ -4,7 +4,7 @@ import { useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import { LanguageToggle } from "./LanguageToggle";
 import SteamStatusHint from "./SteamStatusHint";
-import { Gamepad2, ChevronDown, Play, Loader2, Settings, Sparkles, Layers, BookOpen } from "lucide-react";
+import { ChevronDown, Play, Loader2, Settings, Sparkles, Layers, BookOpen, Minus, Square, X } from "lucide-react";
 import clsx from "clsx";
 
 export default function TopBar() {
@@ -101,14 +101,12 @@ export default function TopBar() {
 
   return (
     <>
-    <div className="titlebar-drag h-12 bg-morandi-card border-b border-morandi-border-light flex items-center justify-between px-4 shrink-0">
+    <div className="titlebar-drag app-bar flex items-center justify-between shrink-0">
       <div className="flex items-center gap-2">
-        <div className="w-6 h-6 rounded-md bg-morandi-accent flex items-center justify-center shadow-sm">
-          <Gamepad2 className="w-3.5 h-3.5 text-white" />
-        </div>
-        <span className="text-sm font-semibold text-morandi-text tracking-tight">{t("topbar.title")}</span>
+        <img src="./icon.png" alt="" draggable={false} className="app-mark" />
+        <span className="brand-name">{t("topbar.title")}</span>
         {currentGame === "wh3" && (
-          <nav className="titlebar-no-drag ml-4 flex items-center gap-0.5 rounded-lg bg-morandi-page p-0.5" aria-label={t("topbar.navLabel")}>
+          <nav className="titlebar-no-drag app-nav flex items-center" aria-label={t("topbar.navLabel")}>
             {([
               ["mods", Layers, t("topbar.navMods")],
               ["encyclopedia", BookOpen, t("topbar.navEncyclopedia")],
@@ -117,24 +115,21 @@ export default function TopBar() {
                 key={view}
                 onClick={() => setActiveView(view)}
                 aria-current={activeView === view ? "page" : undefined}
-                className={clsx(
-                  "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                  activeView === view
-                    ? "bg-morandi-card text-morandi-text shadow-sm"
-                    : "text-morandi-text-secondary hover:text-morandi-text",
-                )}
+                title={label}
+                className="flex items-center gap-1.5"
               >
                 <Icon className="w-3.5 h-3.5" />
-                {label}
+                <span>{label}</span>
               </button>
             ))}
           </nav>
         )}
       </div>
-      <div className="relative">
+      <div className="relative min-w-0">
         <button onClick={() => setShowGameMenu(!showGameMenu)}
-          className="titlebar-no-drag btn-morandi-ghost flex items-center gap-1.5 !px-3 !py-1.5">
-          <span>{currentGameName}</span>
+          title={currentGameName} aria-expanded={showGameMenu}
+          className="game-picker titlebar-no-drag btn-morandi-ghost flex items-center gap-1.5">
+          <span className="truncate">{currentGameName}</span>
           {currentGameInfo?.tested === false && (
             <span className="text-[10px] uppercase tracking-wide text-morandi-text-secondary">
               {t("topbar.gameExperimental")}
@@ -162,28 +157,57 @@ export default function TopBar() {
           </>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="app-tools flex items-center gap-2">
         <SteamStatusHint />
         <LanguageToggle compact />
         <button
           onClick={() => setShowFeaturesPage(true)}
           className="titlebar-no-drag icon-btn"
           title={t("topbar.featuresHint")}
+          aria-label={t("topbar.featuresHint")}
         >
-          <Sparkles className="w-4 h-4 text-morandi-text-secondary" />
+          <Sparkles className="w-4 h-4" />
         </button>
         <button
           onClick={() => setShowSettingsPage(true)}
           className="titlebar-no-drag icon-btn"
           title={t("topbar.settingsHint")}
+          aria-label={t("topbar.settingsHint")}
         >
-          <Settings className="w-4 h-4 text-morandi-text-secondary" />
+          <Settings className="w-4 h-4" />
         </button>
-        <button onClick={handleLaunch} disabled={isLaunching || isScanning}
-          className="btn-morandi titlebar-no-drag flex items-center gap-2 !py-1.5 !px-4">
+        <button
+          onClick={handleLaunch}
+          disabled={isLaunching || isScanning}
+          title={
+            isLaunching
+              ? t("topbar.launchInProgress")
+              : isScanning
+                ? t("topbar.launchWaitingScan")
+                : t("topbar.launch")
+          }
+          className="launch-btn btn-morandi titlebar-no-drag flex items-center gap-2 !py-1.5"
+        >
           {isLaunching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
           <span>{t("topbar.launch")}</span>
         </button>
+        <div className="titlebar-no-drag window-actions">
+          {([
+            ["minimize", Minus],
+            ["maximize", Square],
+            ["close", X],
+          ] as const).map(([action, Icon]) => (
+            <button
+              key={action}
+              type="button"
+              title={t(`topbar.${action}`)}
+              aria-label={t(`topbar.${action}`)}
+              onClick={() => window.api[action]?.()}
+            >
+              <Icon size={action === "maximize" ? 12 : 16} />
+            </button>
+          ))}
+        </div>
       </div>
     </div>
 

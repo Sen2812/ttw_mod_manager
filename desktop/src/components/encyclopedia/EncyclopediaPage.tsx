@@ -5,7 +5,9 @@ import { useStore } from "../../store";
 import type { EncyclopediaRace, EncyclopediaResult, EncyclopediaUnit, EncyclopediaUnitSummary, Mod } from "../../types";
 import { clearGameImageCache } from "../../hooks/useGameImage";
 import { enabledModsSignature } from "../../utils/enabled-mods-signature";
+import UnitMonogram from "../units/UnitMonogram";
 import GameImage from "../units/GameImage";
+import RaceCrest from "./RaceCrest";
 import RaceGrid from "./RaceGrid";
 import RosterView, { type OriginFilter } from "./RosterView";
 import UnitCompareView, { COMPARE_MAX } from "./UnitCompareView";
@@ -41,6 +43,7 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [compareKeys, setCompareKeys] = useState<string[]>([]);
   const [compareUnits, setCompareUnits] = useState<EncyclopediaUnit[]>([]);
+  const [compareLoading, setCompareLoading] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [query, setQuery] = useState("");
   const generation = useRef<number | undefined>(undefined);
@@ -124,27 +127,40 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
       if (unit) detailCache.current.set(selectedKey, unit);
       setSelectedUnit(unit);
       setDetailLoading(false);
+    }).catch(() => {
+      if (id !== detailRequestId.current) return;
+      setSelectedUnit(null);
+      setDetailLoading(false);
     });
   }, [active, selectedKey, data?.units]);
 
   useEffect(() => {
     if (!active || compareKeys.length === 0) {
       setCompareUnits([]);
+      setCompareLoading(false);
       return;
     }
     const id = ++compareRequestId.current;
     let cancelled = false;
+    setCompareLoading(true);
     void (async () => {
       const units: EncyclopediaUnit[] = [];
-      for (const key of compareKeys) {
-        let unit = detailCache.current.get(key) ?? null;
-        if (!unit) {
-          unit = await window.api.getEncyclopediaUnit(key);
-          if (unit) detailCache.current.set(key, unit);
+      try {
+        for (const key of compareKeys) {
+          let unit = detailCache.current.get(key) ?? null;
+          if (!unit) {
+            unit = await window.api.getEncyclopediaUnit(key);
+            if (unit) detailCache.current.set(key, unit);
+          }
+          if (unit) units.push(unit);
         }
-        if (unit) units.push(unit);
+      } catch {
+        // Keep whatever was already resolved; button state uses compareUnits.length.
       }
-      if (!cancelled && id === compareRequestId.current) setCompareUnits(units);
+      if (!cancelled && id === compareRequestId.current) {
+        setCompareUnits(units);
+        setCompareLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -214,15 +230,15 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
   return (
     <SkinArtContext.Provider value={data?.art ?? {}}>
       <div className={active ? "wh-enc relative flex-1 min-h-0 flex flex-col" : "hidden"}>
-        <header className="wh-enc-header shrink-0 flex items-center gap-3 px-5 h-14">
+        <header className="wh-enc-header panel-toolbar shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 !px-5 !py-2.5 min-h-14">
           {race ? (
             <button className="wh-enc-btn" onClick={back}>
               <ChevronLeft className="w-3.5 h-3.5" />
               {t("encyclopedia.back")}
             </button>
           ) : null}
-          {race?.crest && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={race.crest} className="w-9 h-9 object-contain" />}
-          <div className="min-w-0">
+          {race && <RaceCrest race={race} compact />}
+          <div className="min-w-0 flex-1 basis-[12rem]">
             <h2 className="wh-title text-lg leading-tight truncate">{race ? raceLabel(race) : t("encyclopedia.title")}</h2>
             <p className="text-[11px] truncate wh-muted">
               {data
@@ -230,11 +246,11 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
                 : t("encyclopedia.subtitle")}
             </p>
           </div>
-          <div className="flex-1" />
-          <div className="wh-input-wrap w-[280px]">
+          <div className="wh-input-wrap w-full max-w-[280px] min-w-[10rem] flex-1">
             <Search className="wh-input-icon" aria-hidden />
             <input
               className="wh-input"
+              aria-label={race ? t("encyclopedia.searchUnits") : t("encyclopedia.searchAll")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={race ? t("encyclopedia.searchUnits") : t("encyclopedia.searchAll")}
@@ -245,14 +261,18 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
             <button
               className="wh-enc-btn"
               onClick={() => setCompareOpen(true)}
-              disabled={compareUnits.length < 2}
+              disabled={compareLoading || compareUnits.length < 2}
               title={
-                compareUnits.length < 2
-                  ? t("encyclopedia.compare.needTwo")
-                  : t("encyclopedia.compare.open", { n: compareKeys.length })
+                compareLoading
+                  ? t("encyclopedia.compare.loading")
+                  : compareKeys.length < 2
+                    ? t("encyclopedia.compare.needTwo")
+                    : compareUnits.length < 2
+                      ? t("encyclopedia.compare.loadFailed")
+                      : t("encyclopedia.compare.open", { n: compareKeys.length })
               }
             >
-              <Columns2 className="w-3.5 h-3.5" />
+              {compareLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Columns2 className="w-3.5 h-3.5" />}
               {t("encyclopedia.compare.open", { n: compareKeys.length })}
             </button>
           )}
@@ -307,11 +327,12 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
                 const unit = compareUnits.find((entry) => entry.key === key) ?? data?.units.find((entry) => entry.key === key);
                 return (
                   <div key={key} className="wh-enc-compare-tray-item">
-                    {unit?.icon ? (
-                      <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.icon || unit.characterArt} className="w-8 h-10 object-cover rounded-[2px]" alt="" />
-                    ) : (
-                      <span className="w-8 h-10 rounded-[2px] bg-black/30" />
-                    )}
+                    <GameImage
+                      scope={ENCYCLOPEDIA_SCOPE}
+                      path={unit?.icon || unit?.characterArt || ""}
+                      className="w-8 h-10 shrink-0 object-cover rounded"
+                      fallback={<UnitMonogram name={unit?.name ?? key} />}
+                    />
                     <span className="truncate text-[11px] max-w-[88px]">{unit?.name ?? key}</span>
                     <button
                       type="button"
@@ -330,10 +351,19 @@ export default function EncyclopediaPage({ active }: { active: boolean }) {
               <button
                 type="button"
                 className="wh-enc-btn"
-                disabled={compareUnits.length < 2}
+                disabled={compareLoading || compareUnits.length < 2}
+                title={
+                  compareLoading
+                    ? t("encyclopedia.compare.loading")
+                    : compareKeys.length < 2
+                      ? t("encyclopedia.compare.needTwo")
+                      : compareUnits.length < 2
+                        ? t("encyclopedia.compare.loadFailed")
+                        : undefined
+                }
                 onClick={() => setCompareOpen(true)}
               >
-                <Columns2 className="w-3.5 h-3.5" />
+                {compareLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Columns2 className="w-3.5 h-3.5" />}
                 {t("encyclopedia.compare.open", { n: compareKeys.length })}
               </button>
               <button type="button" className="wh-enc-btn" onClick={clearCompare}>

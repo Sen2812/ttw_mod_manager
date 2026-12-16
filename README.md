@@ -19,10 +19,30 @@ This project was built entirely with **Cursor**. If you run into any issues, fee
 - **Unsaved changes guard** — Prompts before closing the app or launching with unsaved edits
 - **App updates** — In-app check / download for desktop releases
 - **Bilingual UI** — English and Chinese
+- **Themes** — Choose Obsidian (default), Mist, or Forest in **Settings → Interface theme**. Changes take effect immediately and persist across restarts.
 
 ## Screenshots
 
-![Main window — mod list, profiles, and load order](docs/screenshots/image.png)
+**Obsidian** · Select a profile on the left, search available mods in the middle, and drag enabled mods on the right to change their load order.
+
+![Obsidian workspace with three enabled mods and an unsaved profile](docs/screenshots/image.png)
+
+| Mist | Forest |
+| --- | --- |
+| ![Mod list in the light Mist theme](docs/screenshots/mist-workspace.png) | ![Mod list in the dark green Forest theme](docs/screenshots/forest-workspace.png) |
+
+<details>
+<summary>View appearance settings and the unit encyclopedia</summary>
+
+**Settings** · Preview each theme and adjust the language, font, and interface scale.
+
+![Settings showing all three theme previews](docs/screenshots/settings-obsidian.png)
+
+**Unit encyclopedia** · Browse the Empire roster and select a unit to inspect its stats.
+
+![Empire roster and selected unit details in the Forest theme](docs/screenshots/forest-roster.png)
+
+</details>
 
 ## Requirements
 

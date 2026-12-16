@@ -14,16 +14,20 @@ export default function SteamStatusHint() {
       ? t("steamStatus.offlineTooltip")
       : status.state === "not_running"
         ? t("steamStatus.notRunningTooltip")
-        : t("steamStatus.notInstalledTooltip");
+        : status.state === "not_installed"
+          ? t("steamStatus.notInstalledTooltip")
+          : t("steamStatus.unknownTooltip");
 
   const dotClass = status.state === "online"
     ? "bg-morandi-success"
     : status.state === "offline"
       ? "bg-morandi-warning"
-      : "bg-morandi-text-muted/50";
+      : status.state === "unknown"
+        ? "bg-morandi-danger/70"
+        : "bg-morandi-text-muted/50";
 
   return (
-    <div className="titlebar-no-drag status-pill" title={tooltip}>
+    <div className="titlebar-no-drag status-pill" data-status={status.state} title={tooltip}>
       <span className={clsx("w-2 h-2 rounded-full shrink-0", dotClass)} />
       <span>{t("steamStatus.label")}</span>
     </div>

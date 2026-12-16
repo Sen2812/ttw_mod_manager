@@ -77,6 +77,9 @@ const api = {
   downloadAppUpdate: () => ipcRenderer.invoke("download-app-update"),
   installAppUpdate: () => ipcRenderer.invoke("install-app-update"),
   openAppReleasePage: () => ipcRenderer.invoke("open-app-release-page"),
+  minimize: () => ipcRenderer.send("window-control", "minimize"),
+  maximize: () => ipcRenderer.send("window-control", "maximize"),
+  close: () => ipcRenderer.send("window-control", "close"),
   onConfirmClose: (callback) => subscribe("confirm-close", callback),
   closeDecision: (choice) => {
     ipcRenderer.send("close-decision", choice);

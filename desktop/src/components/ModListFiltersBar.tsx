@@ -79,7 +79,7 @@ export default function ModListFiltersBar({
         <div className="relative flex-1 min-w-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-morandi-text-muted pointer-events-none" />
           <input
-            type="text"
+            type="search"
             value={filters.query}
             onChange={(e) => patch({ query: e.target.value })}
             placeholder={t("modlist.filterNamePlaceholder")}
@@ -141,13 +141,13 @@ export default function ModListFiltersBar({
           >
             <ListFilter className="w-3.5 h-3.5" />
             {filterCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[0.9rem] h-[0.9rem] px-0.5 rounded-full bg-morandi-accent text-white text-[9px] font-semibold inline-flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 min-w-[0.9rem] h-[0.9rem] px-0.5 rounded-full bg-morandi-accent text-morandi-on-accent text-[9px] font-semibold inline-flex items-center justify-center">
                 {filterCount}
               </span>
             )}
           </button>
           {open === "filter" && (
-            <div className="absolute right-0 top-full mt-1 z-30 menu-popover w-52 p-2" role="menu">
+            <div className="absolute right-0 top-full mt-1 z-30 menu-popover filter-popover w-52 p-2" role="menu">
               <p className="section-label px-1 mb-1">{t("modlist.filterBySource")}</p>
               <div className="grid grid-cols-3 gap-1">
                 {([
@@ -171,7 +171,7 @@ export default function ModListFiltersBar({
                 ))}
               </div>
               <p className="section-label px-1 mt-2.5 mb-1">{t("modlist.filterByTag")}</p>
-              <div className="max-h-40 overflow-y-auto">
+              <div>
                 <button
                   type="button"
                   className={clsx("menu-item !text-xs rounded-md", !filters.tag && "menu-item-active")}

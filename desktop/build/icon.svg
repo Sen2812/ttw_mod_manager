@@ -1,14 +1,12 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Master icon  square canvas, no rounded outer corners (OS applies its own mask).
-  Keep main artwork inside the center ~80% for taskbar / small-size clarity.
--->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
-  <rect width="1024" height="1024" fill="#F5F0EB"/>
-  <!-- Mod stack: three layers, bold shapes for 16px taskbar legibility -->
-  <rect x="272" y="592" width="480" height="112" rx="28" fill="#B0A89E"/>
-  <rect x="240" y="456" width="480" height="112" rx="28" fill="#8B7E74"/>
-  <rect x="208" y="320" width="480" height="112" rx="28" fill="#8FA68E"/>
-  <!-- Priority marker on top layer -->
-  <circle cx="608" cy="376" r="28" fill="#F5F0EB"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A gilt escutcheon bearing three load-order chevrons. -->
+  <polygon points="512,62 912,166 886,588 793,738 512,953 231,738 138,588 112,166" fill="#D4AB65"/>
+  <polygon points="512,62 912,166 886,588 793,738 512,953" fill="#F9DFA3"/>
+  <polygon points="512,122 852,210 830,570 748,697 512,881 276,697 194,570 172,210" fill="#48222A"/>
+  <polygon points="512,151 826,234 803,562 729,675 512,847 295,675 221,562 198,234" fill="#873945"/>
+  <polygon points="512,151 826,234 803,562 729,675 512,847" fill="#672732"/>
+  <polygon points="512,201 766,334 512,466 258,334" fill="#FFE8AC"/>
+  <polygon points="512,287 605,334 512,381 419,334" fill="#752630"/>
+  <polygon points="258,406 512,539 766,406 756,502 512,637 268,502" fill="#F7D48C"/>
+  <polygon points="297,586 512,703 727,586 689,668 512,799 335,668" fill="#D4AB65"/>
 </svg>

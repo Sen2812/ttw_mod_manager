@@ -1109,6 +1109,18 @@ function registerIpc() {
   });
   ipcMain.handle("has-unsaved-changes", () => hasUnsavedChanges);
 
+  // 自绘标题栏的窗口控制，关闭仍经过原有的未保存确认流程。
+  ipcMain.on("window-control", (event, action: "minimize" | "maximize" | "close") => {
+    const win = mainWindow;
+    if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
+    if (action === "minimize") win.minimize();
+    if (action === "maximize") {
+      if (win.isMaximized()) win.unmaximize();
+      else win.maximize();
+    }
+    if (action === "close") win.close();
+  });
+
   // 渲染进程返回关闭确认决定（save / discard / cancel）
   ipcMain.on("close-decision", (_e, choice: "save" | "discard" | "cancel") => {
     if (pendingCloseDecision) {
@@ -1849,7 +1861,7 @@ function getPreloadPath(): string {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1100, height: 720, minWidth: 800, minHeight: 500,
-    frame: false, titleBarStyle: "hidden", backgroundColor: "#F5F0EB",
+    frame: false, titleBarStyle: "hidden", backgroundColor: "#111318",
     icon: getAppIconPath(),
     webPreferences: { 
       preload: getPreloadPath(), 

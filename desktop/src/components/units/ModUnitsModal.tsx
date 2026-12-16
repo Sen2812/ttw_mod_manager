@@ -8,6 +8,7 @@ import { getModDisplayName } from "@core/mod-manager/mod-display";
 import { clearGameImageCache } from "../../hooks/useGameImage";
 import UnitInfoPanel from "../encyclopedia/UnitInfoPanel";
 import { ImageScopeContext, SkinArtContext } from "../encyclopedia/skin";
+import UnitMonogram from "./UnitMonogram";
 import GameImage from "./GameImage";
 
 type OriginFilter = "all" | EncyclopediaUnit["origin"];
@@ -124,6 +125,7 @@ export default function ModUnitsModal({ mod, onClose }: ModUnitsModalProps) {
                       className="wh-input"
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
+                      aria-label={t("units.search")}
                       placeholder={t("units.search")}
                     />
                   </div>
@@ -132,6 +134,7 @@ export default function ModUnitsModal({ mod, onClose }: ModUnitsModalProps) {
                       <button
                         key={filter}
                         onClick={() => setOrigin(filter)}
+                        aria-pressed={origin === filter}
                         className={clsx("wh-chip", origin === filter && "wh-chip-active")}
                         title={filter === "all" ? undefined : t(`units.originHint.${filter}`)}
                       >
@@ -147,13 +150,14 @@ export default function ModUnitsModal({ mod, onClose }: ModUnitsModalProps) {
                       key={unit.key}
                       className={clsx("wh-row", selected?.key === unit.key && "wh-row-active")}
                       onClick={() => setSelectedKey(unit.key)}
+                      aria-pressed={selected?.key === unit.key}
                     >
                       <GameImage
                         scope={scope}
                         path={unit.icon || unit.characterArt}
                         lazy
                         className="w-8 h-8 shrink-0 inline-block object-contain"
-                        fallback={<span className="w-8 h-8 inline-block rounded-sm bg-black/40" />}
+                        fallback={<UnitMonogram name={unit.name} />}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs truncate">{unit.name}</span>

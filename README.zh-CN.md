@@ -19,10 +19,30 @@
 - **未保存保护** — 关闭应用或启动游戏前提示保存
 - **应用更新** — 桌面端应用内检查 / 下载更新
 - **双语界面** — 中文 / English
+- **界面主题** — 在「设置 → 界面主题」中切换黑曜（默认）、雾白或深林。选中后立即生效，重启后保留选择。
 
 ## 截图
 
-![主界面 — Mod 列表、Profile 与加载顺序](docs/screenshots/image.png)
+**黑曜** · 左侧切换方案，中间搜索未启用的 Mod，右侧拖动已启用的 Mod 调整加载顺序。
+
+![黑曜主题主界面，当前方案已启用 3 个 Mod，尚未保存](docs/screenshots/image.png)
+
+| 雾白 | 深林 |
+| --- | --- |
+| ![雾白主题下的浅色 Mod 列表](docs/screenshots/mist-workspace.png) | ![深林主题下的深绿色 Mod 列表](docs/screenshots/forest-workspace.png) |
+
+<details>
+<summary>展开查看外观设置与单位百科</summary>
+
+**设置** · 预览三套主题，调整界面语言、字体和缩放比例。
+
+![设置页中的三套主题预览](docs/screenshots/settings-obsidian.png)
+
+**单位百科** · 浏览帝国兵种，点选单位查看详细属性。
+
+![深林主题下的帝国兵种列表与选中单位的属性面板](docs/screenshots/forest-roster.png)
+
+</details>
 
 ## 环境要求
 

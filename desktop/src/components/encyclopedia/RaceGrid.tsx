@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "../../i18n";
 import type { EncyclopediaRace, EncyclopediaUnitSummary } from "../../types";
+import RaceCrest from "./RaceCrest";
 import GameImage from "../units/GameImage";
 import { ENCYCLOPEDIA_SCOPE, useSkinUrl } from "./skin";
 import UnitTile, { type UnitCardFrames } from "./UnitTile";
@@ -35,22 +36,20 @@ export default function RaceGrid({ races, unitMatches, raceLabel, onSelectRace, 
   );
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6">
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(420px, 1fr))" }}>
+      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))" }}>
         {races.map((race) => (
-          <button key={race.key} className="wh-enc-race" onClick={() => onSelectRace(race.key)} data-race={race.key}>
+          <button key={race.key} className="wh-enc-race" onClick={() => onSelectRace(race.key)} data-race={race.key} title={raceLabel(race)}>
             {race.image && (
               <GameImage scope={ENCYCLOPEDIA_SCOPE} path={race.image} lazy className="absolute inset-0 w-full h-full object-cover object-right" />
             )}
             <span className="wh-enc-race-shade" />
             <span className="absolute inset-y-0 left-3 right-4 flex items-center gap-3">
-              {race.crest && (
-                <GameImage scope={ENCYCLOPEDIA_SCOPE} path={race.crest} lazy className="w-12 h-12 shrink-0 object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]" />
-              )}
+              <RaceCrest race={race} />
               <span className="min-w-0 flex-1">
                 <span className="wh-title block text-lg leading-tight truncate">{raceLabel(race)}</span>
                 <span className="block text-xs mt-0.5 wh-muted">{t("encyclopedia.unitCount", { n: race.count })}</span>
               </span>
-              <ChevronRight className="w-5 h-5 shrink-0 wh-icon-gold" />
+              <ChevronRight className="w-5 h-5 shrink-0 text-morandi-accent" />
             </span>
           </button>
         ))}

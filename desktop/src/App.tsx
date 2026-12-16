@@ -29,6 +29,8 @@ function sameModRow(a: Mod, b: Mod): boolean {
       && a.lastChanged === b.lastChanged
       && a.lastChangedLocal === b.lastChangedLocal
       && a.pendingDownload === b.pendingDownload
+      && a.downloadBytesCurrent === b.downloadBytesCurrent
+      && a.downloadBytesTotal === b.downloadBytesTotal
       && a.size === b.size
       && a.subbedTime === b.subbedTime
       && a.importedAt === b.importedAt
@@ -80,7 +82,7 @@ function ApiMissingScreen() {
   const t = useT();
   return (
     <div className="h-screen flex items-center justify-center bg-morandi-page p-8">
-      <div className="max-w-md text-center space-y-3">
+      <div className="card-morandi p-7 max-w-md text-center space-y-3">
         <h1 className="text-lg font-semibold text-morandi-text">{t("app.apiMissing")}</h1>
         <p className="text-sm text-morandi-text-secondary">
           {t("app.apiMissingHint")}
@@ -162,7 +164,7 @@ function AppShell() {
   if (initError) {
     return (
       <div className="h-screen flex items-center justify-center bg-morandi-page p-8">
-        <div className="max-w-md text-center space-y-3">
+        <div className="card-morandi p-7 max-w-md text-center space-y-3">
           <h1 className="text-lg font-semibold text-morandi-text">{t("app.loadFailed")}</h1>
           <p className="text-sm text-morandi-text-secondary break-words">{initError}</p>
           <button type="button" className="btn-morandi text-sm" onClick={() => window.location.reload()}>
@@ -174,7 +176,7 @@ function AppShell() {
   }
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="app-shell flex flex-col">
       <TopBar />
       {/* The mod list stays mounted so its scroll position and filters survive a visit to the encyclopedia. */}
       <div className={clsx("flex-1 flex overflow-hidden", showEncyclopedia && "hidden")}>
@@ -182,7 +184,7 @@ function AppShell() {
         <ModList />
       </div>
       {encyclopediaVisited && (
-        <Suspense fallback={<div className="flex-1 bg-[#0d0b08]" />}>
+        <Suspense fallback={<div className="flex-1 bg-morandi-page animate-pulse" />}>
           <EncyclopediaPage active={showEncyclopedia} />
         </Suspense>
       )}

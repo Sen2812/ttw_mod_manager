@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export type SteamClientState = "not_installed" | "not_running" | "offline" | "online";
+export type SteamClientState = "not_installed" | "not_running" | "offline" | "online" | "unknown";
 
 export interface SteamStatusSnapshot {
   installed: boolean;
@@ -15,14 +15,19 @@ export function useSteamStatus(): SteamStatusSnapshot | null {
   const [status, setStatus] = useState<SteamStatusSnapshot | null>(null);
 
   useEffect(() => {
-    if (!window.api.getSteamStatus) return;
+    if (!window.api.getSteamStatus) {
+      setStatus({ installed: false, running: false, ipcAvailable: false, state: "unknown" });
+      return;
+    }
 
     let cancelled = false;
     const refresh = () => {
       void window.api.getSteamStatus?.().then((s) => {
         if (!cancelled) setStatus(s);
       }).catch(() => {
-        if (!cancelled) setStatus(null);
+        if (!cancelled) {
+          setStatus({ installed: false, running: false, ipcAvailable: false, state: "unknown" });
+        }
       });
     };
 

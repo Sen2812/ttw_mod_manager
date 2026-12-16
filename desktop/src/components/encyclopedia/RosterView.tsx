@@ -7,7 +7,6 @@ import type {
   EncyclopediaStatTooltips,
   EncyclopediaUnit,
   EncyclopediaUnitSummary,
-  UnitInfo,
 } from "../../types";
 import UnitInfoPanel from "./UnitInfoPanel";
 import UnitTile, { type UnitCardFrames } from "./UnitTile";
@@ -28,8 +27,9 @@ const SECTION_ORDER = [
   "campaign_exclusives",
 ];
 
-export type OriginFilter = "all" | UnitInfo["origin"];
-export const ORIGIN_FILTERS: OriginFilter[] = ["all", "vanilla", "override", "new"];
+export type OriginFilter = "all" | "override" | "new";
+/** No “vanilla” filter — only highlight units touched by mods. */
+export const ORIGIN_FILTERS: OriginFilter[] = ["all", "override", "new"];
 
 const CARD_WIDTH = 72;
 const GAP_X = 12;
@@ -68,9 +68,8 @@ interface RosterViewProps {
 }
 
 function SectionTitle({ section }: { section: Section }) {
-  const background = useSkinUrl("parchment_divider_title");
   return (
-    <h3 className="wh-enc-section-title" style={background ? { backgroundImage: `url(${background})` } : { background: "#1d140e" }}>
+    <h3 className="wh-enc-section-title">
       <span className="wh-title text-sm">{section.name}</span>
       <span className="text-xs wh-muted">{section.units.length}</span>
     </h3>
@@ -141,15 +140,25 @@ export default function RosterView({
   }, []);
 
   const originCounts = useMemo(() => {
-    const counts: Record<OriginFilter, number> = { all: units.length, vanilla: 0, override: 0, new: 0, stats: 0 };
-    for (const unit of units) counts[unit.origin]++;
+    const counts: Record<OriginFilter, number> = { all: units.length, override: 0, new: 0 };
+    for (const unit of units) {
+      if (unit.origin === "override" || unit.origin === "stats") counts.override++;
+      else if (unit.origin === "new") counts.new++;
+    }
     return counts;
   }, [units]);
+
+  const hasModOrigins = originCounts.override > 0 || originCounts.new > 0;
+  const activeOrigin = hasModOrigins ? origin : "all";
 
   const sections = useMemo(() => {
     const byKey = new Map<string, Section>();
     for (const unit of units) {
-      if (origin !== "all" && unit.origin !== origin) continue;
+      if (activeOrigin === "override") {
+        if (unit.origin !== "override" && unit.origin !== "stats") continue;
+      } else if (activeOrigin === "new" && unit.origin !== "new") {
+        continue;
+      }
       let entry = byKey.get(unit.section);
       if (!entry) {
         entry = { key: unit.section, name: unit.sectionName, units: [] };
@@ -162,17 +171,16 @@ export default function RosterView({
       return index >= 0 ? index : SECTION_ORDER.length;
     };
     return [...byKey.values()].sort((a, b) => rank(a.key) - rank(b.key) || a.name.localeCompare(b.name));
-  }, [units, origin]);
+  }, [units, activeOrigin]);
 
   const activeSection = sections.some((s) => s.key === section) ? section : "all";
   const visibleSections = activeSection === "all" ? sections : sections.filter((s) => s.key === activeSection);
   const items = useMemo(() => buildItems(visibleSections, cols), [visibleSections, cols]);
   const unitCount = visibleSections.reduce((sum, entry) => sum + entry.units.length, 0);
-  const selectedSummary = units.find((unit) => unit.key === selectedKey) ?? visibleSections[0]?.units[0] ?? null;
-  const selectedTileKey = selectedSummary?.key ?? null;
-  const panelUnit = selectedUnit && selectedUnit.key === selectedTileKey ? selectedUnit : null;
+  // Only highlight / load for an explicit selection — never pretend the first visible card is selected.
+  const panelUnit = selectedUnit && selectedKey && selectedUnit.key === selectedKey ? selectedUnit : null;
   // Remount only when the grid geometry / filters change — not on every units array refresh.
-  const listKey = `${activeSection}|${origin}|${cols}`;
+  const listKey = `${activeSection}|${activeOrigin}|${cols}`;
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -191,7 +199,7 @@ export default function RosterView({
 
   return (
     <div className="flex-1 min-h-0 flex">
-      <aside className="wh-enc-detail w-[380px] shrink-0 overflow-y-auto">
+      <aside className="wh-enc-detail w-[clamp(248px,36%,380px)] shrink-0 overflow-y-auto">
         {panelUnit ? (
           <UnitInfoPanel
             unit={panelUnit}
@@ -200,8 +208,9 @@ export default function RosterView({
             comparing={comparing}
             compareFull={compareFull}
             onToggleCompare={onToggleCompare}
+            showModdedMark
           />
-        ) : selectedSummary && detailLoading ? (
+        ) : selectedKey && detailLoading ? (
           <p className="p-6 text-sm wh-muted">{t("encyclopedia.loadingDetail")}</p>
         ) : (
           <p className="p-6 text-sm wh-muted">{t("encyclopedia.selectUnit")}</p>
@@ -209,33 +218,35 @@ export default function RosterView({
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <div className="shrink-0 px-5 pt-3 pb-2 space-y-2" style={{ borderBottom: "1px solid #2b2116" }}>
-          <div className="flex items-center gap-1 overflow-x-auto" role="tablist">
+        <div className="wh-enc-filters shrink-0 px-5 pt-3 pb-2 space-y-2">
+          <div className="segment-control overflow-x-auto max-w-full" role="tablist">
             {[{ key: "all", name: t("encyclopedia.allSections"), count: sections.reduce((n, s) => n + s.units.length, 0) }, ...sections.map((s) => ({ key: s.key, name: s.name, count: s.units.length }))].map((tab) => (
               <button
                 key={tab.key}
                 role="tab"
                 aria-selected={activeSection === tab.key}
-                className={clsx("wh-enc-tab", activeSection === tab.key && "wh-enc-tab-active")}
+                className={clsx("segment-item whitespace-nowrap", activeSection === tab.key && "segment-item-active")}
                 onClick={() => onSectionChange(tab.key)}
               >
-                {tab.name} <span className="opacity-60">{tab.count}</span>
+                {tab.name} <span className="tabular-nums">{tab.count}</span>
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {ORIGIN_FILTERS.map((filter) => (
-              <button
-                key={filter}
-                onClick={() => onOriginChange(filter)}
-                disabled={filter !== "all" && originCounts[filter] === 0}
-                className={clsx("wh-chip disabled:opacity-40", origin === filter && "wh-chip-active")}
-                title={filter === "all" ? undefined : t(`encyclopedia.originHint.${filter}`)}
-              >
-                {t(`encyclopedia.filter.${filter}`)} {originCounts[filter]}
-              </button>
-            ))}
-          </div>
+          {hasModOrigins && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {ORIGIN_FILTERS.map((filter) => (
+                <button
+                  key={filter}
+                  onClick={() => onOriginChange(filter)}
+                  disabled={filter !== "all" && originCounts[filter] === 0}
+                  className={clsx("wh-chip disabled:opacity-40", activeOrigin === filter && "wh-chip-active")}
+                  title={filter === "all" ? undefined : t(`encyclopedia.originHint.${filter}`)}
+                >
+                  {t(`encyclopedia.filter.${filter}`)} {originCounts[filter]}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
@@ -261,7 +272,8 @@ export default function RosterView({
                           <UnitTile
                             key={unit.key}
                             unit={unit}
-                            selected={selectedTileKey === unit.key}
+                            modded={unit.origin !== "vanilla"}
+                            selected={selectedKey === unit.key}
                             onSelect={handleSelect}
                             frames={frames}
                           />

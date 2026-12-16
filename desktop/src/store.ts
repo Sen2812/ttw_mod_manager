@@ -24,6 +24,8 @@ interface AppState {
   overwriteAnalysis: OverwriteAnalysis | null;
   /** enabledModsSignature when overwriteAnalysis was fetched */
   overwriteAnalysisKey: string | null;
+  /** Last full overwrite analysis failure; cleared on the next successful refresh. */
+  overwriteAnalysisError: string | null;
   originalMods: Mod[];
   /** Workshop content-folder IDs (subscribed items). */
   subscribedWorkshopIds: string[];
@@ -76,6 +78,7 @@ export const useStore = create<AppState>((set, get) => ({
   activePresetName: null, isScanning: false, isLaunching: false, isDirty: false, isSaving: false,
   showGameMenu: false, showNewPresetModal: false, showSettingsPage: false, showFeaturesPage: false, showCompatPanel: false,
   compatFocusMod: null, overwriteStats: null, overwriteAnalysis: null, overwriteAnalysisKey: null,
+  overwriteAnalysisError: null,
   originalMods: [], subscribedWorkshopIds: [],
   dependencyFocusMod: null, showDependencyModal: false,
   updateFocusMod: null, showUpdateModal: false, isCheckingUpdates: false,
@@ -141,11 +144,12 @@ export const useStore = create<AppState>((set, get) => ({
           const statsOnly = !needFull;
           const result = await window.api.analyzeOverwrites({ statsOnly });
           const key = enabledModsSignature(get().mods);
-          set({ overwriteStats: result.modStats });
+          set({ overwriteStats: result.modStats, overwriteAnalysisError: null });
           if (needFull) {
             set({
               overwriteAnalysis: result,
               overwriteAnalysisKey: key,
+              overwriteAnalysisError: null,
             });
           } else if (get().overwriteAnalysisKey !== key) {
             set({ overwriteAnalysis: null, overwriteAnalysisKey: null });
@@ -154,6 +158,9 @@ export const useStore = create<AppState>((set, get) => ({
         }
       } catch (e) {
         console.error("Failed to refresh overwrite stats:", e);
+        set({
+          overwriteAnalysisError: e instanceof Error ? e.message : String(e),
+        });
       } finally {
         overwriteRefreshInFlight = null;
       }

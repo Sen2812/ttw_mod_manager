@@ -50,7 +50,7 @@ function place(rect: DOMRect, tip: DOMRect, prefer: "top" | "bottom"): TipPos {
 }
 
 /**
- * Warhammer-styled floating tip (replaces native `title`).
+ * Floating tip for encyclopedia stats (replaces native `title`).
  * Portals to `document.body` so panel overflow does not clip it.
  */
 export default function WhTooltip({

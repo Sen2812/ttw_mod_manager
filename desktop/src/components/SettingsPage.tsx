@@ -5,6 +5,7 @@ import { LanguageToggle } from "./LanguageToggle";
 import { UI_FONT_OPTIONS, useUiFontStore, isUiFontId } from "../ui-font";
 import { UI_SCALE_OPTIONS, useUiScaleStore, isUiScaleId } from "../ui-scale";
 import { X, FolderOpen, Copy, Check, RefreshCw, Gamepad2, Download } from "lucide-react";
+import ThemePicker from "./ThemePicker";
 import ConfirmDialog from "./ConfirmDialog";
 
 import type { AppUpdateState, BootstrapResponse } from "../types";
@@ -141,29 +142,30 @@ export default function SettingsPage() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="modal-backdrop" onClick={() => setShowSettingsPage(false)} />
-      <div className="modal-panel w-[520px] max-h-[calc(80vh/var(--ui-scale,1))] overflow-hidden flex flex-col">
+      <div role="dialog" aria-modal="true" aria-label={t("settings.title")} className="modal-panel w-[640px] overflow-hidden flex flex-col">
         <div className="modal-header">
           <h2 className="text-lg font-semibold text-morandi-text flex-1">{t("settings.title")}</h2>
-          <button onClick={() => setShowSettingsPage(false)} className="modal-close-btn">
+          <button onClick={() => setShowSettingsPage(false)} className="modal-close-btn" aria-label={t("common.close")}>
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+        <div className="settings-body flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          <ThemePicker />
           {/* Language Section */}
-          <div>
-            <h3 className="section-title">{t("settings.language")}</h3>
-            <p className="section-desc">{t("settings.languageDesc")}</p>
-            <div className="surface-muted p-4">
-              <LanguageToggle />
+          <div className="settings-language">
+            <div>
+              <h3 className="section-title">{t("settings.language")}</h3>
+              <p className="section-desc">{t("settings.languageDesc")}</p>
             </div>
+            <LanguageToggle />
           </div>
 
           {/* Font Section */}
-          <div>
+          <div className="settings-choice">
             <h3 className="section-title">{t("settings.font")}</h3>
-            <div className="surface-muted p-4">
+            <div>
               <select
                 className="select-morandi"
                 value={fontId}
@@ -180,12 +182,16 @@ export default function SettingsPage() {
                 ))}
               </select>
             </div>
+            <div className="font-sample">
+              <strong>{t("settings.font.sampleTitle")}</strong>
+              <span>{t("settings.font.sampleBody")} · 0123456789</span>
+            </div>
           </div>
 
           {/* Scale Section */}
-          <div>
+          <div className="settings-choice">
             <h3 className="section-title">{t("settings.scale")}</h3>
-            <div className="surface-muted p-4">
+            <div>
               <select
                 className="select-morandi"
                 value={scaleId}

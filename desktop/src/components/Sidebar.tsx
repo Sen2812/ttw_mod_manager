@@ -28,7 +28,7 @@ function buildProfileTooltip(
 export default function Sidebar() {
   const t = useT();
   const { presets, activePresetName, setActivePresetName, setShowNewPresetModal,
-    setMods, setPresets, enabledCount, totalCount,
+    setMods, setPresets,
     isDirty, isSaving, saveCurrentState, markDirty, currentGame, mods,
     saveError, profileSwitching, beginPresetSwitch, finishPresetSwitch, cancelPresetSwitch } = useStore();
   const [presetToDelete, setPresetToDelete] = useState<string | null>(null);
@@ -188,7 +188,7 @@ export default function Sidebar() {
 
   return (
     <div className={clsx(
-      "bg-morandi-sidebar border-r border-morandi-border-light flex flex-col shrink-0 transition-[width] duration-200 overflow-hidden",
+      "profile-sidebar bg-morandi-sidebar border-r border-morandi-border-light flex flex-col shrink-0 transition-[width] duration-200 overflow-hidden",
       collapsed ? "w-11" : "w-56",
     )}>
       {collapsed ? (
@@ -227,7 +227,7 @@ export default function Sidebar() {
         </div>
       ) : (
         <>
-      <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-1">
+      <div className="px-4 h-[52px] shrink-0 flex items-center justify-between gap-1">
         <h2 className="field-label truncate">{t("sidebar.profiles")}</h2>
         <div className="flex items-center gap-0.5 shrink-0">
           <button
@@ -235,6 +235,7 @@ export default function Sidebar() {
             onClick={() => setShowNewPresetModal(true)}
             className="icon-btn-sm"
             title={t("newPreset.hint")}
+            aria-label={t("newPreset.hint")}
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -249,10 +250,11 @@ export default function Sidebar() {
           </button>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-2 space-y-0.5">
+      <div className="profile-list flex-1 overflow-y-auto px-2 space-y-0.5">
         {/* Default Profile */}
         <button onClick={() => handleApply("Default")}
           disabled={profileSwitching}
+          aria-current={activePresetName === "Default" || undefined}
           title={buildProfileTooltip(
             t,
             t("sidebar.defaultProfile"),
@@ -306,6 +308,7 @@ export default function Sidebar() {
                 <>
                   <button onClick={() => handleApply(preset.name)}
                     disabled={profileSwitching}
+                    aria-current={isActive || undefined}
                     title={buildProfileTooltip(t, preset.name, isActive)}
                     className="flex-1 min-w-0 px-3 py-2 text-sm text-left">
                     <span className={clsx("truncate block",
@@ -356,14 +359,6 @@ export default function Sidebar() {
             <span>{t("sidebar.importOrder")}</span>
           </button>
         </div>
-        <div className="flex items-center justify-between mb-2">
-          <div className="text-xs text-morandi-text-muted">
-            {t("sidebar.modsCount", { n: totalCount(), m: enabledCount() })}
-          </div>
-          {isDirty && (
-            <span className="text-xs text-morandi-accent animate-pulse">{t("sidebar.unsaved")}</span>
-          )}
-        </div>
         <button
           onClick={saveCurrentState}
           disabled={!isDirty || isSaving}
@@ -371,7 +366,7 @@ export default function Sidebar() {
             "w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-morandi",
             isDirty
               ? "btn-morandi !w-full"
-              : "bg-morandi-border text-morandi-text-muted cursor-not-allowed",
+              : "bg-morandi-border-light text-morandi-text-muted cursor-not-allowed",
           )}
         >
           {isSaving ? (

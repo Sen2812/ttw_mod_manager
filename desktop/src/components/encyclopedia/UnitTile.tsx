@@ -1,5 +1,6 @@
 import { memo, type CSSProperties } from "react";
 import type { EncyclopediaUnitSummary } from "../../types";
+import UnitMonogram from "../units/UnitMonogram";
 import GameImage from "../units/GameImage";
 import { ENCYCLOPEDIA_SCOPE } from "./skin";
 
@@ -14,13 +15,15 @@ export interface UnitCardFrames {
 
 interface UnitTileProps {
   unit: UnitTileData;
+  /** True when an enabled mod changes or adds this unit. */
+  modded?: boolean;
   selected: boolean;
   onSelect: (key: string) => void;
   frames: UnitCardFrames;
 }
 
 /** A roster card like the game's: 60×130 unit card art in the vanilla frame, cost at the bottom. */
-function UnitTile({ unit, selected, onSelect, frames }: UnitTileProps) {
+function UnitTile({ unit, modded = false, selected, onSelect, frames }: UnitTileProps) {
   return (
     <button
       className="wh-enc-card text-left"
@@ -42,19 +45,17 @@ function UnitTile({ unit, selected, onSelect, frames }: UnitTileProps) {
           path={unit.icon || unit.characterArt}
           alt=""
           className={`absolute inset-0 w-full h-full object-cover${unit.icon ? "" : " object-center"}`}
-          fallback={<span className="absolute inset-0 flex items-center justify-center text-2xl wh-title opacity-40">{unit.name.slice(0, 1)}</span>}
+          fallback={<UnitMonogram name={unit.name} />}
         />
         {unit.categoryIcon && (
           <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.categoryIcon} className="absolute top-1 left-1 w-[18px] h-[18px] drop-shadow-[0_1px_1px_#000]" alt="" />
         )}
         {unit.tierIcon && <GameImage scope={ENCYCLOPEDIA_SCOPE} path={unit.tierIcon} className="absolute top-1 right-1 w-[18px] h-[18px]" alt="" />}
+        {modded && <span className="wh-enc-card-modded" aria-hidden />}
         <span className="wh-enc-card-cost">{unit.recruitmentCost}</span>
         <span className="wh-enc-card-frame" aria-hidden />
       </div>
-      <span
-        className="wh-enc-card-name mt-1 block"
-        style={{ color: selected ? "var(--wh-gold-bright)" : "var(--wh-ink)" }}
-      >
+      <span className="wh-enc-card-name mt-1 block">
         <span className="block break-words line-clamp-2">{unit.name}</span>
         {unit.mountName ? (
           <span className="block truncate opacity-70 text-[10px] leading-[14px] mt-0.5">{unit.mountName}</span>
@@ -67,6 +68,7 @@ function UnitTile({ unit, selected, onSelect, frames }: UnitTileProps) {
 function tilePropsEqual(prev: UnitTileProps, next: UnitTileProps): boolean {
   return (
     prev.selected === next.selected &&
+    prev.modded === next.modded &&
     prev.onSelect === next.onSelect &&
     prev.frames === next.frames &&
     prev.unit.key === next.unit.key &&

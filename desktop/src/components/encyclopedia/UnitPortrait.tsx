@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useT } from "../../i18n";
+import UnitMonogram from "../units/UnitMonogram";
 import GameImage from "../units/GameImage";
 import { useGameImage } from "../../hooks/useGameImage";
 
@@ -56,10 +57,14 @@ export default function UnitPortrait({
   useEffect(() => {
     if (!lightbox) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLightbox(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setLightbox(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture so parent modals (e.g. ModUnitsModal) do not also close on Escape.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [lightbox]);
 
   if (!panelPath) return null;
@@ -80,7 +85,7 @@ export default function UnitPortrait({
             path={panelPath}
             alt={alt}
             className={characterOnly ? "wh-enc-portrait-img wh-enc-portrait-img--character" : "wh-enc-portrait-img"}
-            fallback={<span className="wh-enc-portrait-empty" aria-hidden />}
+            fallback={<UnitMonogram name={alt} />}
           />
           {categoryIcon ? (
             <GameImage
@@ -102,7 +107,7 @@ export default function UnitPortrait({
       </div>
 
       {lightbox && enlargeSrc && createPortal(
-        <div className="wh-theme wh-enc-portrait-lightbox" role="dialog" aria-modal="true" aria-label={alt}>
+        <div className="wh-enc-portrait-lightbox" role="dialog" aria-modal="true" aria-label={alt}>
           <button
             type="button"
             className="wh-enc-portrait-lightbox-scrim"

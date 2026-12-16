@@ -43,6 +43,7 @@ export default function NewPresetModal() {
   };
 
   const handleClose = () => {
+    if (isCreating) return;
     setError(null);
     setName("");
     setShowNewPresetModal(false);
@@ -50,41 +51,54 @@ export default function NewPresetModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="modal-backdrop" onClick={handleClose} />
-      <div className="modal-panel w-80 p-6">
-        <button onClick={handleClose} className="absolute top-3 right-3 modal-close-btn">
-          <X className="w-4 h-4" />
-        </button>
-        <h3 className="text-base font-semibold text-morandi-text mb-4">{t("newPreset.title")}</h3>
-
-        <input type="text" value={name} onChange={e => { setName(e.target.value); setError(null); }}
-          onKeyDown={e => { if (e.key === "Enter") handleCreate(); if (e.key === "Escape") handleClose(); }}
-          placeholder={t("newPreset.placeholder")} autoFocus className="input-morandi mb-3" />
-
-        <div className="mb-4 space-y-2">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="radio" checked={createFromCurrent} onChange={() => setCreateFromCurrent(true)}
-              className="w-4 h-4 text-morandi-accent" />
-            <div className="flex items-center gap-1.5">
-              <Copy className="w-3.5 h-3.5 text-morandi-text-secondary" />
-              <span className="text-sm text-morandi-text">{t("newPreset.copyCurrent")}</span>
-            </div>
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="radio" checked={!createFromCurrent} onChange={() => setCreateFromCurrent(false)}
-              className="w-4 h-4 text-morandi-accent" />
-            <div className="flex items-center gap-1.5">
-              <FilePlus className="w-3.5 h-3.5 text-morandi-text-secondary" />
-              <span className="text-sm text-morandi-text">{t("newPreset.createEmpty")}</span>
-            </div>
-          </label>
+      <div className="modal-backdrop" onClick={isCreating ? undefined : handleClose} />
+      <div className="modal-panel flex flex-col overflow-hidden w-[360px]" role="dialog" aria-modal="true" aria-labelledby="new-preset-title">
+        <div className="modal-header">
+          <h3 id="new-preset-title" className="flex-1 text-lg font-semibold text-morandi-text">{t("newPreset.title")}</h3>
+          <button type="button" onClick={handleClose} disabled={isCreating} className="modal-close-btn" aria-label={t("common.close")}>
+            <X className="w-5 h-5" />
+          </button>
         </div>
+        <div className="min-h-0 overflow-y-auto px-5 py-4">
+          <input
+            type="text"
+            aria-label={t("newPreset.placeholder")}
+            value={name}
+            onChange={e => { setName(e.target.value); setError(null); }}
+            onKeyDown={e => {
+              if (e.key === "Enter") void handleCreate();
+              if (e.key === "Escape") handleClose();
+            }}
+            placeholder={t("newPreset.placeholder")}
+            autoFocus
+            disabled={isCreating}
+            className="input-morandi mb-3"
+          />
 
-        {error && <p className="text-xs text-morandi-danger mb-3">{error}</p>}
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 cursor-pointer py-1">
+              <input type="radio" name="preset-source" checked={createFromCurrent} onChange={() => setCreateFromCurrent(true)}
+                disabled={isCreating} className="w-4 h-4 text-morandi-accent" />
+              <div className="flex items-center gap-1.5">
+                <Copy className="w-3.5 h-3.5 text-morandi-text-secondary" />
+                <span className="text-sm text-morandi-text">{t("newPreset.copyCurrent")}</span>
+              </div>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer py-1">
+              <input type="radio" name="preset-source" checked={!createFromCurrent} onChange={() => setCreateFromCurrent(false)}
+                disabled={isCreating} className="w-4 h-4 text-morandi-accent" />
+              <div className="flex items-center gap-1.5">
+                <FilePlus className="w-3.5 h-3.5 text-morandi-text-secondary" />
+                <span className="text-sm text-morandi-text">{t("newPreset.createEmpty")}</span>
+              </div>
+            </label>
+          </div>
 
-        <div className="flex justify-end gap-2">
-          <button onClick={handleClose} className="btn-morandi-ghost">{t("common.cancel")}</button>
-          <button onClick={handleCreate} disabled={!name.trim() || isCreating} className="btn-morandi">
+          {error && <p className="text-xs text-morandi-danger mt-3 break-words">{error}</p>}
+        </div>
+        <div className="modal-footer flex justify-end gap-2">
+          <button type="button" onClick={handleClose} disabled={isCreating} className="btn-morandi-ghost">{t("common.cancel")}</button>
+          <button type="button" onClick={() => void handleCreate()} disabled={!name.trim() || isCreating} className="btn-morandi">
             {isCreating ? t("newPreset.creating") : t("common.create")}
           </button>
         </div>

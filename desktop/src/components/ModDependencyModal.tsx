@@ -1,7 +1,8 @@
-import { useMemo, useCallback } from "react";
+import { useMemo, useCallback, useEffect } from "react";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import { X, AlertTriangle, Package, Loader2 } from "lucide-react";
+import clsx from "clsx";
 import { getModDependencyIssues } from "@core/mod-manager/dependency-checker";
 import { getModDisplayName } from "@core/mod-manager/mod-display";
 import RequiredModIssueRow from "./RequiredModIssueRow";
@@ -36,6 +37,17 @@ export default function ModDependencyModal() {
     markDirty();
   }, [setMods, markDirty]);
 
+  useEffect(() => {
+    if (!show) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [show, close]);
+
   if (!show || !mod) return null;
 
   const displayName = getModDisplayName(mod);
@@ -54,14 +66,21 @@ export default function ModDependencyModal() {
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold text-morandi-text truncate">{displayName}</h2>
-            <p className="text-xs text-morandi-danger flex items-center gap-1 mt-0.5">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              {issues.length > 0
-                ? t("dependency.modalSubtitle", { n: issues.length })
-                : t("dependency.allSatisfied")}
+            <p
+              className={clsx(
+                "text-xs flex items-center gap-1 mt-0.5",
+                issues.length > 0 || isChecking ? "text-morandi-danger" : "text-morandi-text-muted",
+              )}
+            >
+              {(issues.length > 0 || isChecking) && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
+              {isChecking
+                ? t("dependency.checking")
+                : issues.length > 0
+                  ? t("dependency.modalSubtitle", { n: issues.length })
+                  : t("dependency.allSatisfied")}
             </p>
           </div>
-          <button onClick={close} className="modal-close-btn">
+          <button onClick={close} className="modal-close-btn" aria-label={t("common.close")}>
             <X className="w-5 h-5" />
           </button>
         </div>

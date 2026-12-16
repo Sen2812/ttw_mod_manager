@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useT } from "../i18n";
 import { AlertTriangle, Trash2, Info, X, Loader2 } from "lucide-react";
 import clsx from "clsx";
@@ -11,10 +11,10 @@ interface ConfirmDialogProps {
   message: string;
   confirmText?: string;
   cancelText?: string;
-  /** 可选的次要操作按钮（位于取消和确认之间），用于三选一场景如关闭确认 */
+  /** Optional middle action (between cancel and confirm), e.g. close without saving. */
   secondaryText?: string;
   onSecondary?: () => void;
-  /** 视觉变体：warning（琥珀）/ danger（粉红）/ primary（灰褐） */
+  /** Visual variant: warning / danger / primary. */
   variant?: ConfirmVariant;
   /** Disables dismiss and confirm while an action is still running. */
   busy?: boolean;
@@ -41,16 +41,17 @@ const VARIANT_STYLES: Record<
   primary: {
     iconBg: "bg-morandi-accent/10",
     iconColor: "text-morandi-accent",
-    icon: Info,
     btn: "btn-morandi",
+    icon: Info,
   },
 };
 
 /**
- * 统一的确认对话框。Morandi 风格，带顶部圆形图标。
+ * Shared confirm dialog.
  *
- * 快捷键：Enter 确认，Esc 取消。
- * 点遮罩取消。open=false 时不渲染。
+ * Keyboard: Escape cancels (unless busy). Enter activates the focused control —
+ * the confirm button is focused on open so Enter still confirms by default,
+ * while Cancel / close keep their own Enter behavior.
  */
 export default function ConfirmDialog({
   open,
@@ -66,16 +67,27 @@ export default function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const t = useT();
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => confirmRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
 
   useEffect(() => {
     if (!open || busy) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Enter") { e.preventDefault(); onConfirm(); }
-      else if (e.key === "Escape") { e.preventDefault(); onCancel(); }
+    const handler = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, busy, onConfirm, onCancel, onSecondary]);
+    // Capture so nested Escape handlers (e.g. unit browser) do not also fire.
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, [open, busy, onCancel]);
 
   if (!open) return null;
 
@@ -85,8 +97,15 @@ export default function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center">
       <div className="overlay-scrim" onClick={busy ? undefined : onCancel} />
-      <div className="relative z-10 card-morandi w-[380px] p-6 shadow-morandi-lg animate-[modalIn_200ms_ease-out]">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        className="relative z-10 card-morandi confirm-panel w-[min(380px,calc(92vw/var(--ui-scale,1)))] max-h-[calc(90vh/var(--ui-scale,1))] overflow-y-auto p-6 shadow-morandi-lg animate-[modalIn_200ms_ease-out]"
+      >
         <button
+          type="button"
           onClick={onCancel}
           disabled={busy}
           className="absolute top-3 right-3 modal-close-btn"
@@ -95,28 +114,40 @@ export default function ConfirmDialog({
           <X className="w-4 h-4" />
         </button>
 
-        {/* 顶部圆形图标 */}
         <div className={clsx("w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4", s.iconBg)}>
           <Icon className={clsx("w-6 h-6", s.iconColor)} />
         </div>
 
-        <h3 className="text-base font-semibold text-morandi-text text-center mb-2">{title}</h3>
-        <p className="text-sm text-morandi-text-secondary text-center mb-6 leading-relaxed">{message}</p>
+        <h3 id="confirm-dialog-title" className="text-lg font-semibold text-morandi-text text-center mb-2">{title}</h3>
+        <p className="text-sm text-morandi-text-secondary text-center mb-6 leading-relaxed break-words">{message}</p>
 
-        <div className="flex justify-center gap-2">
-          <button onClick={onCancel} disabled={busy} className="btn-morandi-ghost min-w-[88px] justify-center">
-            {cancelText ?? t("common.cancel")}
-          </button>
+        {/* Primary row: Cancel | Confirm. Destructive secondary sits alone below to avoid mis-taps. */}
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={onCancel} disabled={busy} className="btn-morandi-ghost min-w-[88px] justify-center">
+              {cancelText ?? t("common.cancel")}
+            </button>
+            <button
+              ref={confirmRef}
+              type="button"
+              onClick={onConfirm}
+              disabled={busy}
+              className={clsx(s.btn, "min-w-[88px] inline-flex items-center justify-center gap-1.5")}
+            >
+              {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+              {confirmText ?? t("common.confirm")}
+            </button>
+          </div>
           {onSecondary && (
-            <button onClick={onSecondary}
-              className="btn-morandi-danger min-w-[88px] justify-center">
+            <button
+              type="button"
+              onClick={onSecondary}
+              disabled={busy}
+              className="text-xs text-morandi-danger hover:underline disabled:opacity-50 disabled:no-underline px-2 py-1"
+            >
               {secondaryText}
             </button>
           )}
-          <button onClick={onConfirm} disabled={busy} className={clsx(s.btn, "min-w-[88px] inline-flex items-center justify-center gap-1.5")}>
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            {confirmText ?? t("common.confirm")}
-          </button>
         </div>
       </div>
     </div>

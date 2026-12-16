@@ -1,12 +1,12 @@
 /**
  * UI font preference (renderer-only, localStorage).
- * Bundled option: LXGW WenKai Lite. Others use OS fonts so the app stays offline-friendly.
+ * Campaign pairs bundled WenKai headings with system body text. All options work offline.
  */
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type UiFontId = "wenkai" | "system" | "yahei";
+export type UiFontId = "campaign" | "wenkai" | "system" | "yahei";
 
 export interface UiFontOption {
   id: UiFontId;
@@ -16,12 +16,13 @@ export interface UiFontOption {
 }
 
 export const UI_FONT_OPTIONS: readonly UiFontOption[] = [
+  { id: "campaign", labelKey: "settings.font.campaign", bundled: true },
   { id: "system", labelKey: "settings.font.system" },
   { id: "wenkai", labelKey: "settings.font.wenkai", bundled: true },
   { id: "yahei", labelKey: "settings.font.yahei" },
 ] as const;
 
-const DEFAULT_FONT: UiFontId = "system";
+const DEFAULT_FONT: UiFontId = "campaign";
 
 interface UiFontState {
   fontId: UiFontId;
@@ -29,7 +30,7 @@ interface UiFontState {
 }
 
 export function isUiFontId(value: unknown): value is UiFontId {
-  return value === "wenkai" || value === "system" || value === "yahei";
+  return UI_FONT_OPTIONS.some(({ id }) => id === value);
 }
 
 /** Apply the active font to <html data-ui-font="..."> for CSS variable stacks. */

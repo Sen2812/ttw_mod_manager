@@ -14,27 +14,21 @@ function New-Color($hex) {
   )
 }
 
-function Fill-RoundedRect($g, $brush, $x, $y, $w, $h, $r) {
-  $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $d = $r * 2
-  $path.AddArc($x, $y, $d, $d, 180, 90)
-  $path.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-  $path.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-  $path.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-  $path.CloseFigure()
-  $g.FillPath($brush, $path)
-  $path.Dispose()
-}
-
 $bmp = New-Object System.Drawing.Bitmap 1024, 1024
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-$g.Clear((New-Color "#F5F0EB"))
-
-Fill-RoundedRect $g (New-Object System.Drawing.SolidBrush (New-Color "#B0A89E")) 272 592 480 112 28
-Fill-RoundedRect $g (New-Object System.Drawing.SolidBrush (New-Color "#8B7E74")) 240 456 480 112 28
-Fill-RoundedRect $g (New-Object System.Drawing.SolidBrush (New-Color "#8FA68E")) 208 320 480 112 28
-$g.FillEllipse((New-Object System.Drawing.SolidBrush (New-Color "#F5F0EB")), 580, 348, 56, 56)
+$g.Clear([System.Drawing.Color]::Transparent)
+[xml]$icon = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot "../build/icon.svg")
+$brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::Transparent)
+foreach ($layer in $icon.svg.polygon) {
+  $brush.Color = New-Color $layer.fill
+  [System.Drawing.Point[]]$points = foreach ($pair in $layer.points.Split(' ')) {
+    $x, $y = $pair.Split(',')
+    [System.Drawing.Point]::new([int]$x, [int]$y)
+  }
+  $g.FillPolygon($brush, $points)
+}
+$brush.Dispose()
 
 $bmp.Save($buildPath, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Save($publicPath, [System.Drawing.Imaging.ImageFormat]::Png)

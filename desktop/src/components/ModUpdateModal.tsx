@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import { X, Package, Download, Loader2 } from "lucide-react";
@@ -30,9 +30,25 @@ export default function ModUpdateModal() {
 
   const status = mod ? getModUpdateStatus(mod) : "unknown";
 
+  useEffect(() => {
+    if (!show || confirmOpen || isUpdating) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [show, confirmOpen, isUpdating, close]);
+
   if (!show || !mod) return null;
 
   const displayName = getModDisplayName(mod);
+
+  const handleClose = () => {
+    if (isUpdating) return;
+    close();
+  };
 
   const handleForceUpdate = async () => {
     setConfirmOpen(false);
@@ -62,8 +78,8 @@ export default function ModUpdateModal() {
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center">
-        <div className="modal-backdrop" onClick={close} />
-        <div className="modal-panel w-[480px] flex flex-col overflow-hidden">
+        <div className="modal-backdrop" onClick={isUpdating ? undefined : handleClose} />
+        <div className="modal-panel w-[480px] flex flex-col overflow-hidden" role="dialog" aria-modal="true">
           <div className="modal-header">
             <div className="thumb-morandi-sm">
               {mod.imgPath ? (
@@ -84,7 +100,7 @@ export default function ModUpdateModal() {
                 {t(`update.status.${status}`)}
               </p>
             </div>
-            <button onClick={close} className="modal-close-btn">
+            <button type="button" onClick={handleClose} disabled={isUpdating} className="modal-close-btn" aria-label={t("common.close")}>
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -108,9 +124,10 @@ export default function ModUpdateModal() {
           </div>
 
           <div className="modal-footer flex items-center justify-between gap-2">
-            <button onClick={close} className="btn-morandi-ghost text-xs">{t("common.close")}</button>
+            <button type="button" onClick={handleClose} disabled={isUpdating} className="btn-morandi-ghost text-xs">{t("common.close")}</button>
             {status === "outdated" && (
               <button
+                type="button"
                 onClick={() => setConfirmOpen(true)}
                 disabled={isUpdating}
                 className="btn-morandi text-xs flex items-center gap-1.5"
@@ -134,7 +151,7 @@ export default function ModUpdateModal() {
         confirmText={t("update.forceUpdate")}
         cancelText={t("common.cancel")}
         variant="warning"
-        onConfirm={handleForceUpdate}
+        onConfirm={() => { void handleForceUpdate(); }}
         onCancel={() => setConfirmOpen(false)}
       />
     </>

@@ -1,9 +1,10 @@
-import { Fragment } from "react";
+import { Fragment, useEffect } from "react";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { CircleCheck, CircleMinus, X } from "lucide-react";
 import { cardAmmo, cardMissileStrength } from "@core/units/unit-card-stats";
 import { useT, type TFunc } from "../../i18n";
 import type { EncyclopediaUnit } from "../../types";
+import UnitMonogram from "../units/UnitMonogram";
 import GameImage from "../units/GameImage";
 import { ENCYCLOPEDIA_SCOPE } from "./skin";
 
@@ -233,8 +234,19 @@ export default function UnitCompareView({
   const t = useT();
   const groups = buildRows(units, t);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
   return (
-    <div className="wh-enc-compare" role="dialog" aria-label={t("encyclopedia.compare.title")}>
+    <div className="wh-enc-compare" role="dialog" aria-modal="true" aria-label={t("encyclopedia.compare.title")}>
       <header className="wh-enc-compare-header">
         <div className="min-w-0">
           <h3 className="wh-title text-lg leading-tight">{t("encyclopedia.compare.title")}</h3>
@@ -268,7 +280,7 @@ export default function UnitCompareView({
                       path={unit.icon || unit.characterArt}
                       alt=""
                       className="wh-enc-compare-art"
-                      fallback={<span className="wh-enc-compare-art-fallback">{unit.name.slice(0, 1)}</span>}
+                      fallback={<UnitMonogram name={unit.name} />}
                     />
                     <div className="min-w-0 flex-1">
                       <div className="wh-title text-sm leading-snug break-words">{unit.name}</div>
@@ -316,6 +328,12 @@ export default function UnitCompareView({
                             worst.has(index) && "wh-enc-compare-worst",
                           )}
                         >
+                          {best.has(index) && (
+                            <CircleCheck className="inline-block mr-1.5 w-3.5 h-3.5" role="img" aria-label={t("encyclopedia.compare.best")} />
+                          )}
+                          {worst.has(index) && (
+                            <CircleMinus className="inline-block mr-1.5 w-3.5 h-3.5" role="img" aria-label={t("encyclopedia.compare.worst")} />
+                          )}
                           {cell.text}
                         </td>
                       ))}

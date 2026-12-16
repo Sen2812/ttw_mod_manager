@@ -26,9 +26,9 @@ function TagPill({
   return (
     <span
       className={clsx(
-        "inline-flex items-center rounded-md shrink-0",
-        emphasized ? "font-semibold tracking-wide border-2" : "font-medium border",
-        compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-xs",
+        "inline-flex items-center rounded-[3px] shrink-0",
+        emphasized ? "font-semibold border" : "font-medium border",
+        compact ? "px-1.5 text-xs leading-[18px]" : "px-2 py-0.5 text-xs",
       )}
       style={{
         backgroundColor: colors.bg,
@@ -87,7 +87,7 @@ export default function ModRowTags({
   }
 
   return (
-    <div className="flex flex-nowrap items-center gap-1 mt-1 overflow-hidden">
+    <div className="mod-tags flex flex-nowrap items-center gap-1 mt-1 overflow-hidden">
       {sourceBadge}
       {workshopPills}
     </div>

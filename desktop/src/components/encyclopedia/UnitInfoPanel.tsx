@@ -126,6 +126,7 @@ export default function UnitInfoPanel({
   comparing = false,
   compareFull = false,
   onToggleCompare,
+  showModdedMark = false,
 }: {
   unit: EncyclopediaUnit;
   scale: StatScale;
@@ -133,12 +134,15 @@ export default function UnitInfoPanel({
   comparing?: boolean;
   compareFull?: boolean;
   onToggleCompare?: () => void;
+  /** Encyclopedia only: mark units touched by an enabled mod. Never labels vanilla. */
+  showModdedMark?: boolean;
 }) {
   const t = useT();
   const scope = useImageScope();
   const { stats, melee, missile } = unit;
   const description = unit.description ? stripGameMarkup(unit.description) : "";
   const mountName = unit.mount?.name ?? "";
+  const modded = showModdedMark && unit.origin !== "vanilla";
   // Path into the ui packs (not a blob URL) — GameImage resolves it in the active scope.
   const abilityFrame = useSkinPath("ability_icon_frame_small");
   const tip = (id: EncyclopediaStatTipId, fallback?: string) => {
@@ -588,11 +592,13 @@ export default function UnitInfoPanel({
         </section>
       )}
 
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <WhTooltip body={t(`encyclopedia.originHint.${unit.origin}`)}>
-          <span className="wh-chip">{t(`encyclopedia.origin.${unit.origin}`)}</span>
-        </WhTooltip>
-      </div>
+      {modded && (
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <WhTooltip body={t("encyclopedia.moddedHint")}>
+            <span className="wh-chip">{t("encyclopedia.modded")}</span>
+          </WhTooltip>
+        </div>
+      )}
     </div>
   );
 }

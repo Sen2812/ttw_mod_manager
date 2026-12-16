@@ -31,6 +31,7 @@ export default function CompatPanel() {
   const focusMod = useStore(s => s.compatFocusMod);
   const analysis = useStore(s => s.overwriteAnalysis);
   const overwriteAnalysisKey = useStore(s => s.overwriteAnalysisKey);
+  const analysisError = useStore(s => s.overwriteAnalysisError);
   const stats = useStore(s => focusMod ? s.overwriteStats?.[focusMod] : undefined);
   const mods = useStore(s => s.mods);
   const refreshOverwriteStats = useStore(s => s.refreshOverwriteStats);
@@ -41,6 +42,11 @@ export default function CompatPanel() {
 
   const handleClose = useCallback(() => closeCompatPanel(), [closeCompatPanel]);
 
+  const handleRetry = useCallback(() => {
+    setIsLoading(true);
+    void refreshOverwriteStats({ full: true }).finally(() => setIsLoading(false));
+  }, [refreshOverwriteStats]);
+
   useEffect(() => {
     if (showCompatPanel && !focusMod) closeCompatPanel();
   }, [showCompatPanel, focusMod, closeCompatPanel]);
@@ -49,8 +55,19 @@ export default function CompatPanel() {
     if (!showCompatPanel || !focusMod) return;
     if (analysis && overwriteAnalysisKey === enabledModsSignature(mods)) return;
     setIsLoading(true);
-    refreshOverwriteStats({ full: true }).finally(() => setIsLoading(false));
+    void refreshOverwriteStats({ full: true }).finally(() => setIsLoading(false));
   }, [showCompatPanel, focusMod, analysis, overwriteAnalysisKey, mods, refreshOverwriteStats]);
+
+  useEffect(() => {
+    if (!showCompatPanel) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      handleClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showCompatPanel, handleClose]);
 
   const { winFiles, lossFiles } = useMemo(() => {
     if (!analysis || !focusMod) return { winFiles: [], lossFiles: [] };
@@ -73,13 +90,15 @@ export default function CompatPanel() {
   const hasOverwrites = overwrites.length > 0 || winFiles.length > 0;
   const hasOverwrittenBy = overwrittenBy.length > 0 || lossFiles.length > 0;
 
-  const summaryText = hasOverwrites && hasOverwrittenBy
-    ? t("compat.simpleSummary", { wins: stats?.wins ?? winFiles.length, losses: stats?.losses ?? lossFiles.length })
-    : hasOverwrites
-      ? t("compat.simpleSummaryWins", { n: stats?.wins ?? winFiles.length })
-      : hasOverwrittenBy
-        ? t("compat.simpleSummaryLosses", { n: stats?.losses ?? lossFiles.length })
-        : t("compat.noConflictsForMod");
+  const summaryText = !analysis && analysisError
+    ? t("compat.analysisFailedShort")
+    : hasOverwrites && hasOverwrittenBy
+      ? t("compat.simpleSummary", { wins: stats?.wins ?? winFiles.length, losses: stats?.losses ?? lossFiles.length })
+      : hasOverwrites
+        ? t("compat.simpleSummaryWins", { n: stats?.wins ?? winFiles.length })
+        : hasOverwrittenBy
+          ? t("compat.simpleSummaryLosses", { n: stats?.losses ?? lossFiles.length })
+          : t("compat.noConflictsForMod");
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
@@ -107,6 +126,15 @@ export default function CompatPanel() {
             <div className="flex flex-col items-center justify-center py-16 text-morandi-text-muted gap-2">
               <Loader2 className="w-5 h-5 animate-spin text-morandi-accent" />
               <p className="text-sm">{t("compat.loading")}</p>
+            </div>
+          ) : !analysis && analysisError ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+              <p className="text-sm text-morandi-danger max-w-sm">
+                {t("compat.analysisFailed", { error: analysisError })}
+              </p>
+              <button type="button" className="btn-morandi-ghost text-xs" onClick={handleRetry} disabled={isLoading}>
+                {t("encyclopedia.retry")}
+              </button>
             </div>
           ) : !hasOverwrites && !hasOverwrittenBy ? (
             <p className="px-4 py-10 text-sm text-morandi-text-muted text-center">

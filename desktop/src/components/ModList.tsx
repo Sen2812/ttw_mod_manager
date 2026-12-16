@@ -12,13 +12,14 @@ import { useT } from "../i18n";
 import {
   GripVertical, Package, Info, ArrowDown, ArrowUp,
   AlertTriangle, DownloadCloud, RefreshCw, Loader2, FolderInput, X, Plus, ListOrdered,
-  ArrowLeftFromLine, ArrowRightFromLine,
+  ArrowLeftFromLine, ArrowRightFromLine, Layers, PackageCheck, SearchX,
 } from "lucide-react";
 import clsx from "clsx";
 import type { Mod, ModConflictStats } from "../types";
 import ModDetailModal from "./ModDetailModal";
 import ConfirmDialog from "./ConfirmDialog";
 import ModListFiltersBar, { type CatalogSortDirection, type CatalogSortMode } from "./ModListFiltersBar";
+import ModCoverFallback from "./ModCoverFallback";
 import ModRowTags from "./ModRowTags";
 import { useModListVirtualizer, VirtualModRows } from "./VirtualModRows";
 import { useWorkshopTitlePrefetch } from "../hooks/useWorkshopTitlePrefetch";
@@ -84,6 +85,16 @@ function isAwaitingDownloadOnly(mod: Mod): boolean {
   return !!mod.pendingDownload && !(mod.size && mod.size > 0);
 }
 
+function downloadStatusLabel(mod: Mod, t: ReturnType<typeof useT>): string {
+  const total = mod.downloadBytesTotal ?? 0;
+  const current = mod.downloadBytesCurrent ?? 0;
+  if (total > 0) {
+    const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
+    return t("modlist.downloadProgress", { pct });
+  }
+  return t("modlist.downloadingTooltip");
+}
+
 interface ModRowActionsProps {
   mod: Mod;
   inProfile: boolean;
@@ -141,14 +152,14 @@ const ModRowActions = memo(function ModRowActions({
       {inProfile && overwriteStats && (overwriteStats.wins > 0 || overwriteStats.losses > 0) && (
         <button
           onClick={(e) => { e.stopPropagation(); onShowCompat(mod.name); }}
-          className="chip-neutral gap-1"
+          className="chip-neutral gap-1" aria-label={overwriteTooltip}
           title={overwriteTooltip}
         >
           {overwriteStats.wins > 0 && (
-            <span className="chip-success">{t("modlist.overwriteActiveShort", { n: overwriteStats.wins })}</span>
+            <span className="chip-success"><span>{t("modlist.overwriteActiveShort", { n: overwriteStats.wins })}</span><span className="compact-count">↑ {overwriteStats.wins}</span></span>
           )}
           {overwriteStats.losses > 0 && (
-            <span className="chip-danger">{t("modlist.overwriteOverriddenShort", { n: overwriteStats.losses })}</span>
+            <span className="chip-danger"><span>{t("modlist.overwriteOverriddenShort", { n: overwriteStats.losses })}</span><span className="compact-count">↓ {overwriteStats.losses}</span></span>
           )}
         </button>
       )}
@@ -163,6 +174,7 @@ interface ModRowMetaProps {
 }
 
 const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }: ModRowMetaProps) {
+  const t = useT();
   const displayName = getModDisplayName(mod);
   const workshopTags = getModWorkshopTags(mod);
   const thumbSrc = mod.imgPath ? `file:///${mod.imgPath.replace(/\\/g, "/")}` : null;
@@ -172,6 +184,7 @@ const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }:
       <div className="thumb-morandi">
         {thumbSrc ? (
           <img
+            key={thumbSrc}
             src={thumbSrc}
             className="w-full h-full object-cover"
             alt=""
@@ -181,17 +194,14 @@ const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }:
             loading="eager"
             decoding="async"
             draggable={false}
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-              (e.target as HTMLImageElement).nextElementSibling?.classList.remove("hidden");
-            }}
+            onError={(e) => { e.currentTarget.hidden = true; }}
           />
         ) : null}
-        <Package className={clsx("w-5 h-5 text-morandi-text-muted", thumbSrc && "hidden")} />
+        <ModCoverFallback tags={workshopTags} />
       </div>
-      <div className="flex-1 min-w-0">
-        <div className={clsx(
-          "text-sm truncate",
+      <div className="mod-meta flex-1 min-w-0">
+        <div title={displayName} className={clsx(
+          "mod-name text-sm truncate",
           emphasized ? "text-morandi-text font-medium" : "text-morandi-text-secondary",
         )}>
           {displayName}
@@ -200,7 +210,12 @@ const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }:
           source={getModSourceType(mod)}
           workshopTags={workshopTags}
         />
-        {addedTimeLabel && (
+        {mod.pendingDownload && (
+          <div className="text-[11px] text-morandi-accent mt-0.5 truncate">
+            {downloadStatusLabel(mod, t)}
+          </div>
+        )}
+        {addedTimeLabel && !mod.pendingDownload && (
           <div className="text-[11px] text-morandi-text-muted mt-0.5 truncate">{addedTimeLabel}</div>
         )}
       </div>
@@ -250,7 +265,7 @@ const CatalogModRow = memo(function CatalogModRow({
         mod={mod}
         addedTimeLabel={showAddedTime ? formatCatalogAddedTime(mod, t) : undefined}
       />
-      <div className="shrink-0 self-start mt-1">
+      <div className="mod-status shrink-0">
         <ModRowActions
           mod={mod}
           inProfile={false}
@@ -264,7 +279,7 @@ const CatalogModRow = memo(function CatalogModRow({
       </div>
       <button
         onClick={(e) => { e.stopPropagation(); onShowDetail(mod); }}
-        className="icon-btn shrink-0 self-start mt-0.5"
+        className="icon-btn shrink-0"
         title={t("modlist.viewDetails")}
       >
         <Info className="w-4 h-4" />
@@ -273,14 +288,20 @@ const CatalogModRow = memo(function CatalogModRow({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onAddToProfile(mod); }}
-          className="icon-btn-accent-solid shrink-0 self-start"
+          className="icon-btn-accent-solid shrink-0"
           title={t("modlist.addToProfileHint")}
           aria-label={t("modlist.addToProfile")}
         >
           <Plus className="w-4 h-4" strokeWidth={2.5} />
         </button>
       ) : (
-        <div className="w-7 shrink-0 self-start" title={t("modlist.downloadingTooltip")} aria-label={t("modlist.downloadingTooltip")} />
+        <span
+          className="w-7 h-7 shrink-0 self-start flex items-center justify-center text-morandi-accent"
+          title={downloadStatusLabel(mod, t)}
+          aria-label={downloadStatusLabel(mod, t)}
+        >
+          <Loader2 className="w-4 h-4 animate-spin" />
+        </span>
       )}
     </div>
   );
@@ -336,7 +357,7 @@ const ProfileModRow = memo(function ProfileModRow({
       )}
       onDoubleClick={() => onShowDetail(mod)}
     >
-      <div className="flex items-center gap-0.5 shrink-0 self-start mt-0.5">
+      <div className="row-order flex items-center gap-0.5 shrink-0">
         <div
           {...attributes}
           {...listeners}
@@ -366,18 +387,9 @@ const ProfileModRow = memo(function ProfileModRow({
         >
           <ArrowDown className="w-3.5 h-3.5" strokeWidth={2.25} />
         </button>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onRemove(mod); }}
-          className="icon-btn-danger"
-          title={t("modlist.removeFromProfileHint")}
-          aria-label={t("modlist.removeFromProfile")}
-        >
-          <X className="w-3.5 h-3.5" strokeWidth={2.25} />
-        </button>
       </div>
       <ModRowMeta mod={mod} emphasized />
-      <div className="shrink-0 self-start mt-1">
+      <div className="mod-status shrink-0">
         <ModRowActions
           mod={mod}
           inProfile
@@ -393,10 +405,19 @@ const ProfileModRow = memo(function ProfileModRow({
       </div>
       <button
         onClick={(e) => { e.stopPropagation(); onShowDetail(mod); }}
-        className="icon-btn shrink-0 self-start mt-0.5"
+        className="icon-btn shrink-0"
         title={t("modlist.viewDetails")}
       >
         <Info className="w-4 h-4" />
+      </button>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onRemove(mod); }}
+        className="icon-btn-danger"
+        title={t("modlist.removeFromProfileHint")}
+        aria-label={t("modlist.removeFromProfile")}
+      >
+        <X className="w-3.5 h-3.5" strokeWidth={2.25} />
       </button>
     </div>
   );
@@ -414,7 +435,8 @@ function DragOverlayContent({ mod }: { mod: Mod }) {
 function ModPanel({
   title,
   titleHint,
-  subtitle,
+  count,
+  batchAction,
   headerExtra,
   dropId,
   isOverClass,
@@ -424,7 +446,8 @@ function ModPanel({
 }: {
   title: string;
   titleHint?: string;
-  subtitle?: string;
+  count: number;
+  batchAction: ReactNode;
   headerExtra?: ReactNode;
   dropId: string;
   isOverClass?: string;
@@ -441,13 +464,15 @@ function ModPanel({
   }, [setNodeRef, scrollRef]);
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col border-r border-morandi-border-light last:border-r-0">
+    <div className="mod-panel flex-1 min-w-0 flex flex-col" data-panel={dropId}>
       <div className="panel-header">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-morandi-text truncate" title={titleHint}>{title}</h3>
-            {subtitle && <p className="text-xs text-morandi-text-muted mt-0.5">{subtitle}</p>}
-          </div>
+        <div className="panel-caption">
+          <h3 className="mod-heading" title={titleHint}>
+            {dropId === "profile-panel" ? <Layers aria-hidden /> : <Package aria-hidden />}
+            {title}
+            <span className="mod-count">{count}</span>
+          </h3>
+          {batchAction}
         </div>
         {headerExtra}
       </div>
@@ -480,6 +505,7 @@ export default function ModList() {
   const refreshOverwriteStats = useStore(s => s.refreshOverwriteStats);
   const overwriteStatsMap = useStore(s => s.overwriteStats);
   const activePresetName = useStore(s => s.activePresetName);
+  const isDirty = useStore(s => s.isDirty);
   const profileSwitching = useStore(s => s.profileSwitching);
   const tagLabel = useWorkshopTagLabel();
 
@@ -489,6 +515,7 @@ export default function ModList() {
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [autoSortOpen, setAutoSortOpen] = useState(false);
   const [autoSortBusy, setAutoSortBusy] = useState(false);
+  const [updateAllOpen, setUpdateAllOpen] = useState(false);
   const [catalogSort, setCatalogSort] = useState<CatalogSortMode>("name");
   const [catalogSortDir, setCatalogSortDir] = useState<CatalogSortDirection>("asc");
   const [subscriptionTimesBusy, setSubscriptionTimesBusy] = useState(false);
@@ -586,8 +613,9 @@ export default function ModList() {
       }
     } catch (e) {
       console.error("Failed to apply load order:", e);
+      setImportMessage(t("modlist.reorderFailed", { error: e instanceof Error ? e.message : String(e) }));
     }
-  }, [setMods, markDirty, scrollProfileModIntoView]);
+  }, [setMods, markDirty, scrollProfileModIntoView, t]);
 
   const addModToProfile = useCallback(async (modName: string, beforeModName: string | null) => {
     const mod = mods.find(m => m.name === modName);
@@ -602,13 +630,14 @@ export default function ModList() {
         setMods(nextMods);
       } catch (e) {
         console.error("Failed to enable mod:", e);
+        setImportMessage(t("modlist.enableFailed", { error: e instanceof Error ? e.message : String(e) }));
         return;
       }
     }
 
     const ordered = insertEnabledModInOrder(nextMods, modName, beforeModName);
     await applyProfileOrder(ordered, { modName });
-  }, [mods, setMods, applyProfileOrder]);
+  }, [mods, setMods, applyProfileOrder, t]);
 
   const removeModFromProfile = useCallback(async (mod: Mod) => {
     try {
@@ -619,8 +648,9 @@ export default function ModList() {
       }
     } catch (e) {
       console.error("Failed to remove mod from profile:", e);
+      setImportMessage(t("modlist.disableFailed", { error: e instanceof Error ? e.message : String(e) }));
     }
-  }, [setMods, markDirty]);
+  }, [setMods, markDirty, t]);
 
   const handleShowDetail = useCallback((mod: Mod) => setSelectedMod(mod), []);
   const handleShowCompat = useCallback((modName: string) => openCompatPanel(modName), [openCompatPanel]);
@@ -695,6 +725,7 @@ export default function ModList() {
       }
     } catch (e) {
       console.error("Failed to enable all mods:", e);
+      setImportMessage(t("modlist.enableAllFailed", { error: e instanceof Error ? e.message : String(e) }));
     }
   }, [mods, setMods, markDirty, t]);
 
@@ -714,6 +745,7 @@ export default function ModList() {
       }
     } catch (e) {
       console.error("Failed to disable all mods:", e);
+      setImportMessage(t("modlist.disableAllFailed", { error: e instanceof Error ? e.message : String(e) }));
     }
   }, [mods, setMods, markDirty, t]);
 
@@ -724,14 +756,15 @@ export default function ModList() {
       setMods(result.mods);
     } catch (e) {
       console.error("Failed to check updates:", e);
+      setImportMessage(t("modlist.checkUpdatesFailed", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setIsCheckingUpdates(false);
     }
-  }, [setMods, setIsCheckingUpdates]);
+  }, [setMods, setIsCheckingUpdates, t]);
 
   const handleUpdateAll = useCallback(async () => {
     if (outdatedCount === 0) return;
-    if (!window.confirm(t("update.updateAllConfirm", { n: outdatedCount }))) return;
+    setUpdateAllOpen(false);
     setIsCheckingUpdates(true);
     try {
       const result = await window.api.forceUpdateAllOutdated();
@@ -746,6 +779,7 @@ export default function ModList() {
       }
     } catch (e) {
       console.error("Failed to update all:", e);
+      setImportMessage(t("modlist.updateAllFailed", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setIsCheckingUpdates(false);
     }
@@ -897,9 +931,18 @@ export default function ModList() {
     profileScrollRef.current?.scrollTo({ top: 0 });
   }, [activePresetName]);
 
+  const profileTitle = activePresetName === "Default" ? t("sidebar.defaultProfile") : activePresetName || t("topbar.title");
+
   return (
-    <div className="flex-1 flex flex-col overflow-hidden relative">
+    <div className="mod-workspace flex-1 flex flex-col overflow-hidden relative">
       <div className="panel-toolbar">
+        <div className="workspace-title">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate" title={profileTitle}>{profileTitle}</h1>
+            {isDirty && <span className="dirty-label">{t("sidebar.unsaved")}</span>}
+          </div>
+          <p>{t("modlist.summary", { active: profileMods.length, total: mods.length })}</p>
+        </div>
         <button
           onClick={handleImportLocal}
           disabled={isScanning}
@@ -918,14 +961,15 @@ export default function ModList() {
           <RefreshCw className={clsx("w-3.5 h-3.5", isCheckingUpdates && "animate-spin")} />
           {t("update.checkUpdates")}
           {outdatedCount > 0 && (
-            <span className="ml-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-morandi-accent text-white text-[10px] font-semibold inline-flex items-center justify-center">
+            <span className="ml-1 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-morandi-accent text-morandi-on-accent text-[10px] font-semibold inline-flex items-center justify-center">
               {outdatedCount}
             </span>
           )}
         </button>
         {outdatedCount > 0 && (
           <button
-            onClick={handleUpdateAll}
+            type="button"
+            onClick={() => setUpdateAllOpen(true)}
             disabled={isCheckingUpdates || isScanning}
             className="btn-morandi-ghost text-xs flex items-center gap-1 text-morandi-accent"
             title={t("update.updateAllTooltip")}
@@ -934,48 +978,6 @@ export default function ModList() {
             {t("update.updateAll")}
           </button>
         )}
-        <div className="ml-auto shrink-0 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => { void handleEnableAll(); }}
-            disabled={isScanning || catalogMods.length === 0}
-            className="btn-morandi-ghost text-xs flex items-center gap-1"
-            title={t("modlist.allOnHint")}
-          >
-            <ArrowRightFromLine className="w-3.5 h-3.5" />
-            {t("modlist.allOn")}
-          </button>
-          <button
-            type="button"
-            onClick={() => { void handleDisableAll(); }}
-            disabled={isScanning || profileMods.length === 0}
-            className="btn-morandi-ghost text-xs flex items-center gap-1"
-            title={t("modlist.allOffHint")}
-          >
-            <ArrowLeftFromLine className="w-3.5 h-3.5" />
-            {t("modlist.allOff")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setAutoSortOpen(true)}
-            disabled={isScanning || autoSortBusy || profileMods.length === 0}
-            className="btn-morandi-ghost text-xs flex items-center gap-1"
-            title={t("modlist.autoSortTooltip")}
-          >
-            {autoSortBusy
-              ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              : <ListOrdered className="w-3.5 h-3.5" />}
-            {t("modlist.autoSort")}
-          </button>
-          <button
-            type="button"
-            className="icon-btn-accent"
-            title={t("modlist.loadOrderHint")}
-            aria-label={t("modlist.loadOrderHint")}
-          >
-            <ArrowDown className="w-4 h-4" />
-          </button>
-        </div>
       </div>
 
       {importMessage && (
@@ -990,11 +992,24 @@ export default function ModList() {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <div className="flex-1 min-h-0 flex">
+        <div className="mod-columns flex-1 min-h-0 flex">
           <ModPanel
             title={t("modlist.panelDisabledMods")}
             titleHint={t("modlist.catalogPanelHint")}
+            count={catalogMods.length}
             dropId="catalog-panel"
+            batchAction={(
+              <button
+                type="button"
+                onClick={() => { void handleEnableAll(); }}
+                disabled={isScanning || catalogMods.length === 0}
+                className="btn-morandi-ghost text-xs flex items-center gap-1"
+                title={t("modlist.allOnHint")}
+              >
+                <ArrowRightFromLine className="w-3.5 h-3.5" />
+                {t("modlist.allOn")}
+              </button>
+            )}
             isOverClass="drop-zone-danger"
             scrollRef={catalogScrollRef}
             headerExtra={(
@@ -1017,8 +1032,18 @@ export default function ModList() {
                 </div>
               </div>
             ) : catalogMods.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-morandi-text-muted">
-                <p className="text-sm">{filtersActive ? t("modlist.noMatch") : t("modlist.noDisabledMods")}</p>
+              <div className="mod-empty">
+                {filtersActive ? <SearchX /> : mods.length ? <PackageCheck /> : <Package />}
+                <p>{filtersActive ? t("modlist.noMatch") : mods.length ? t("modlist.noDisabledMods") : t("modlist.emptyLibrary")}</p>
+                {filtersActive ? (
+                  <button className="link-accent" onClick={() => setModFilters(DEFAULT_MOD_LIST_FILTERS)}>
+                    {t("modlist.clearFilters")}
+                  </button>
+                ) : !mods.length && (
+                  <button className="btn-morandi-accent-soft" onClick={handleImportLocal}>
+                    <FolderInput className="w-4 h-4" />{t("modlist.importLocal")}
+                  </button>
+                )}
               </div>
             ) : undefined}
           >
@@ -1045,11 +1070,46 @@ export default function ModList() {
           <ModPanel
             title={t("modlist.panelEnabledMods")}
             titleHint={t("modlist.profilePanelHint")}
+            count={profileMods.length}
+            headerExtra={(
+              <div className="order-guide" title={t("modlist.loadOrderHint")}>
+                <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t("modlist.orderGuide")}</span>
+                <button
+                  type="button"
+                  onClick={() => setAutoSortOpen(true)}
+                  disabled={isScanning || autoSortBusy || profileMods.length === 0}
+                  className="btn-morandi-ghost text-xs flex items-center gap-1"
+                  title={t("modlist.autoSortTooltip")}
+                >
+                  {autoSortBusy
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    : <ListOrdered className="w-3.5 h-3.5" />}
+                  {t("modlist.autoSort")}
+                </button>
+              </div>
+            )}
             dropId="profile-panel"
+            batchAction={(
+              <button
+                type="button"
+                onClick={() => { void handleDisableAll(); }}
+                disabled={isScanning || profileMods.length === 0}
+                className="btn-morandi-ghost text-xs flex items-center gap-1"
+                title={t("modlist.allOffHint")}
+              >
+                <ArrowLeftFromLine className="w-3.5 h-3.5" />
+                {t("modlist.allOff")}
+              </button>
+            )}
             isOverClass="drop-zone-accent"
             scrollRef={profileScrollRef}
             empty={isScanning ? null : profileMods.length === 0 ? (
-              <div className="h-full" />
+              <div className="mod-empty">
+                <Layers />
+                <p>{t("modlist.emptyProfile")}</p>
+                <span>{t("modlist.enableGuide")}</span>
+              </div>
             ) : undefined}
           >
             <SortableContext items={profileSortableIds} strategy={verticalListSortingStrategy}>
@@ -1086,7 +1146,12 @@ export default function ModList() {
       </DndContext>
 
       {profileSwitching && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-morandi-page/60 backdrop-blur-[1px] pointer-events-none">
+        <div
+          className="absolute inset-0 z-20 flex items-center justify-center bg-morandi-page/60 backdrop-blur-[1px]"
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
           <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-morandi-card shadow-sm border border-morandi-border-light text-sm text-morandi-text-secondary">
             <div className="w-4 h-4 border-2 border-morandi-accent-light border-t-morandi-accent rounded-full animate-spin" />
             {t("modlist.switchingProfile")}
@@ -1102,6 +1167,17 @@ export default function ModList() {
         confirmText={t("modlist.autoSort")}
         onConfirm={() => { void handleAutoSort(); }}
         onCancel={() => { if (!autoSortBusy) setAutoSortOpen(false); }}
+      />
+
+      <ConfirmDialog
+        open={updateAllOpen}
+        busy={isCheckingUpdates}
+        title={t("update.updateAll")}
+        message={t("update.updateAllConfirm", { n: outdatedCount })}
+        confirmText={t("update.updateAll")}
+        variant="warning"
+        onConfirm={() => { void handleUpdateAll(); }}
+        onCancel={() => { if (!isCheckingUpdates) setUpdateAllOpen(false); }}
       />
 
       {selectedMod && mods.some(m => m.name === selectedMod.name) && (

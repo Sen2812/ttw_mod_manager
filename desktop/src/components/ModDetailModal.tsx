@@ -1,5 +1,6 @@
 import { useT } from "../i18n";
-import { X, ExternalLink, FolderOpen, Copy, Check, Package, Loader2, Trash2, BookmarkMinus, Swords } from "lucide-react";
+import { X, ExternalLink, FolderOpen, Copy, Check, Loader2, Trash2, BookmarkMinus, Swords } from "lucide-react";
+import ModCoverFallback from "./ModCoverFallback";
 import ModUnitsModal from "./units/ModUnitsModal";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -49,6 +50,17 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
       if (result?.mods) setMods(result.mods);
     }).catch(console.error);
   }, [mod.name, mod.workshopId, mod.humanName, setMods]);
+
+  useEffect(() => {
+    if (unitsOpen || unsubscribeConfirmOpen || deleteConfirmOpen || unsubscribeBusy) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [unitsOpen, unsubscribeConfirmOpen, deleteConfirmOpen, unsubscribeBusy, onClose]);
 
   const displayName = getModDisplayName(mod);
   const workshopUrl = workshopPageUrl(mod.workshopId);
@@ -120,7 +132,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
         {/* Header */}
         <div className="modal-header">
           <h2 className="text-base font-semibold text-morandi-text truncate pr-4 flex-1">{displayName}</h2>
-          <button onClick={onClose} disabled={unsubscribeBusy} className="modal-close-btn">
+          <button onClick={onClose} disabled={unsubscribeBusy} className="modal-close-btn" aria-label={t("common.close")}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -137,8 +149,8 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
                 onError={() => setImgError(true)}
               />
             ) : (
-              <div className="flex flex-col items-center gap-2 text-morandi-text-muted py-12">
-                <Package className="w-12 h-12" />
+              <div className="flex flex-col items-center gap-2 text-morandi-text-muted py-5">
+                <ModCoverFallback tags={getModWorkshopTags(mod)} />
                 <span className="text-xs">{t("moddetail.noPreview")}</span>
               </div>
             )}
@@ -380,7 +392,11 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
           open={unsubscribeConfirmOpen}
           busy={unsubscribeBusy}
           title={t("moddetail.unsubscribeConfirmTitle")}
-          message={unsubscribeError ?? t("moddetail.unsubscribeConfirmMsg", { name: displayName })}
+          message={
+            unsubscribeError
+              ? `${t("moddetail.unsubscribeConfirmMsg", { name: displayName })}\n\n${unsubscribeError}`
+              : t("moddetail.unsubscribeConfirmMsg", { name: displayName })
+          }
           confirmText={unsubscribeBusy ? t("moddetail.unsubscribing") : t("moddetail.unsubscribe")}
           variant="danger"
           onConfirm={() => { void handleUnsubscribe(); }}

@@ -33,23 +33,23 @@
   font-display: swap;
 }
 
-/*
- * Active stack is selected via <html data-ui-font="..."> (see ui-font.ts).
- * --app-font: body / controls; --app-font-display: encyclopedia titles.
- */
-:root,
+:root {
+  --sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --book: "LXGW WenKai Lite", var(--sans);
+  --app-font: var(--sans);
+  --app-font-display: Georgia, var(--book);
+}
+
 html[data-ui-font="system"] {
-  --app-font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  /* Prefer a serif Latin face so titles still differ from body when CJK falls back to YaHei. */
-  --app-font-display: "Palatino Linotype", "Book Antiqua", Georgia, "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", serif;
+  --app-font-display: var(--app-font);
 }
 
 html[data-ui-font="wenkai"] {
-  --app-font: "LXGW WenKai Lite", "霞鹜文楷 轻便版", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
-  --app-font-display: "LXGW WenKai Lite", "霞鹜文楷 轻便版", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --app-font: var(--book);
+  --app-font-display: var(--book);
 }
 
 html[data-ui-font="yahei"] {
   --app-font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --app-font-display: "Palatino Linotype", "Book Antiqua", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", serif;
+  --app-font-display: var(--app-font);
 }
