@@ -33,7 +33,7 @@ import {
 import { readPackIndex } from "../../core/src/pack-file/pack-index-reader";
 import { detectOverwrites } from "../../core/src/compat/overwrite-detector";
 import { countOutdatedMods, isModOutdated } from "../../core/src/mod-manager/workshop-update-status";
-import { workshopFolderHasValidPack } from "../../core/src/mod-manager/mod-discovery";
+import { workshopFolderHasValidPack, workshopItemsNeedRescan } from "../../core/src/mod-manager/mod-discovery";
 import { resolveModWorkshopId } from "../../core/src/mod-manager/mod-display";
 import { ensureWorkshopPreviewImage } from "../../core/src/mod-manager/workshop-preview";
 import { setWorkshopRequiredIdsFetcher } from "../../core/src/mod-manager/workshop-required-fetcher";
@@ -538,9 +538,11 @@ async function syncWorkshopSubscriptionsInner(): Promise<{ ok: boolean; removed:
   const appId = getCurrentSteamAppId();
   if (!appId) return { ok: false, removed: 0 };
 
+  const folderPaths = mm.folderPaths;
   let ids: string[];
   try {
     const liveIds = await fetchSubscribedWorkshopIdsViaSteam(appId);
+    if (folderPaths !== mm.folderPaths || appId !== getCurrentSteamAppId()) return { ok: false, removed: 0 };
     pruneFinishedUnsubscribes(liveIds);
     ids = applyUnsubscribeGrace(liveIds);
   } catch (e) {
@@ -548,20 +550,26 @@ async function syncWorkshopSubscriptionsInner(): Promise<{ ok: boolean; removed:
     return { ok: false, removed: 0 };
   }
 
-  const removed = dropMissingUnsubscribedMods(ids) + stripSessionUnsubscribedMods();
-  const idsChanged = !sameIdSet(ids, mm.subscribedWorkshopIds);
-  mm.subscribedWorkshopIds = ids;
+  const activeIds = ids.filter(id => !sessionUnsubscribedIds.has(id));
+  const idsChanged = !sameIdSet(activeIds, mm.subscribedWorkshopIds);
+  const rescan = workshopItemsNeedRescan(mm.getMods(), activeIds, folderPaths.contentFolder);
+  mm.subscribedWorkshopIds = activeIds;
+  if (rescan) {
+    await mm.scanMods({ ...scanWhileDownloadingOpts, cachedSubscribedWorkshopIds: activeIds });
+    if (folderPaths !== mm.folderPaths || appId !== getCurrentSteamAppId()) return { ok: false, removed: 0 };
+  }
+  const removed = dropMissingUnsubscribedMods(activeIds) + stripSessionUnsubscribedMods();
   if (removed > 0) {
     appLog(`Workshop subscription sync: removed ${removed} mod(s) that are no longer installed`);
   }
-  if (removed > 0 || idsChanged) notifyModsUpdated();
+  if (rescan || removed > 0 || idsChanged) notifyModsUpdated();
   return { ok: true, removed };
 }
 
 function startSubscriptionSync(): void {
   if (subscriptionSyncTimer) return;
   subscriptionSyncTimer = setInterval(() => {
-    void syncWorkshopSubscriptions();
+    void syncWorkshopSubscriptions().catch(e => appLog(`Workshop subscription sync failed: ${e}`));
   }, SUBSCRIPTION_SYNC_MS);
 }
 
@@ -574,6 +582,7 @@ function stopSubscriptionSync(): void {
 const scanWhileDownloadingOpts = {
   deferNetwork: true as const,
   skipSteamSubscriptionFetch: true as const,
+  preserveProfileState: true,
 };
 
 function stopPendingDownloadPoll(): void {
@@ -882,7 +891,7 @@ async function runDeferredWorkshopEnrichment(): Promise<void> {
     if (gen !== deferredWorkshopGeneration) return;
 
     // Steam IPC may not be ready during mm.init(); rescan subscriptions now.
-    await mm.scanMods({ deferNetwork: true });
+    await mm.scanMods({ deferNetwork: true, preserveProfileState: true });
     if (gen !== deferredWorkshopGeneration) return;
     notifyModsUpdated();
 
@@ -1133,7 +1142,7 @@ function registerIpc() {
   ipcMain.handle("get-mods", async () => { await ensureInit(); return mm.getMods(); });
   ipcMain.handle("scan-mods", async () => {
     await ensureInit();
-    await mm.scanMods({ deferNetwork: true, skipSteamSubscriptionFetch: pendingDownloadLocked.size > 0 });
+    await mm.scanMods({ deferNetwork: true, skipSteamSubscriptionFetch: pendingDownloadLocked.size > 0, preserveProfileState: true });
     return { mods: mm.getMods(), subscribedWorkshopIds: mm.subscribedWorkshopIds };
   });
   ipcMain.handle("import-local-packs", async () => {
@@ -1315,7 +1324,7 @@ function registerIpc() {
       const removed = stripSessionUnsubscribedMods();
       appLog(`Unsubscribed from workshop item ${workshopId}; removed ${removed} list row(s)`);
       notifyModsUpdated();
-      void syncWorkshopSubscriptions();
+      void syncWorkshopSubscriptions().catch(e => appLog(`Workshop subscription sync failed: ${e}`));
       return { ok: true, ...payload() };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

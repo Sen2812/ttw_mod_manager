@@ -197,18 +197,26 @@ export class ModManager {
       ...pendingToPreserve,
     ];
 
+    const game = this.currentGame;
+    const folders = this.folderPaths;
     const result = await scanMods(
-      this.currentGame,
-      this.folderPaths,
+      game,
+      folders,
       this.configDir,
       this.log,
       {
         ...options,
+        preserveWorkshopMods,
         cachedSubscribedWorkshopIds: options.skipSteamSubscriptionFetch
           ? (options.cachedSubscribedWorkshopIds ?? this.subscribedWorkshopIds)
           : options.cachedSubscribedWorkshopIds,
       },
     );
+    // Discard a scan for a game or data directory that is no longer active.
+    if (folders !== this.folderPaths || game !== this.currentGame) return this.mods;
+    const sessionPreset: Preset | undefined = options.preserveProfileState
+      ? { name: this.getActivePresetName(), mods: this.mods }
+      : undefined;
     this.mods = result.mods;
     this.vanillaPacks = result.vanillaPacks;
     if (!options.skipSteamSubscriptionFetch) {
@@ -224,6 +232,11 @@ export class ModManager {
 
     // Load saved presets and restore state
     this.loadPresetsAndRestoreState();
+    if (sessionPreset) {
+      this.activePresetName = sessionPreset.name;
+      // Keep the most recent in-memory edits, including changes made while the scan ran.
+      this.applyPresetToMods(sessionPreset, true);
+    }
     applyLocalImportTimes(this.mods, this.configDir);
 
     // Sort by load order
@@ -342,25 +355,30 @@ export class ModManager {
   }
 
   /** Apply a preset's state to the current mods */
-  private applyPresetToMods(preset: Preset): void {
-    const presetByName = new Map(preset.mods.map((m) => [m.name, m]));
-    const presetByWorkshopId = new Map(
-      preset.mods
-        .filter((m) => m.workshopId && /^\d{5,15}$/.test(m.workshopId))
-        .map((m) => [m.workshopId, m]),
-    );
-
+  private applyPresetToMods(preset: Preset, keepUnmatched = false): void {
+    const presetByName = new Map(preset.mods.map(m => [m.name, m]));
+    const presetByWorkshopId = new Map<string, Mod | null>();
+    for (const mod of preset.mods) {
+      const id = mod.workshopId;
+      if (!/^\d{5,15}$/.test(id)) continue;
+      presetByWorkshopId.set(id, presetByWorkshopId.has(id) ? null : mod);
+    }
+    const packCountsByWorkshopId = new Map<string, number>();
     for (const mod of this.mods) {
+      packCountsByWorkshopId.set(mod.workshopId, (packCountsByWorkshopId.get(mod.workshopId) ?? 0) + 1);
+    }
+    for (const mod of this.mods) {
+      // Only a single-pack item can be matched safely by ID if its filename changed.
       const presetMod = presetByName.get(mod.name)
-        ?? (mod.workshopId ? presetByWorkshopId.get(mod.workshopId) : undefined);
+        ?? (packCountsByWorkshopId.get(mod.workshopId) === 1 ? presetByWorkshopId.get(mod.workshopId) : undefined);
       if (presetMod) {
         mod.isEnabled = presetMod.isEnabled;
         mod.loadOrder = presetMod.loadOrder;
-        if (presetMod.humanName && isUsableWorkshopTitle(presetMod.humanName, mod.workshopId)) {
+        if (!keepUnmatched && presetMod.humanName && isUsableWorkshopTitle(presetMod.humanName, mod.workshopId)) {
           mod.humanName = presetMod.humanName;
         }
-        if (presetMod.author) mod.author = presetMod.author;
-      } else {
+        if (!keepUnmatched && presetMod.author) mod.author = presetMod.author;
+      } else if (!keepUnmatched) {
         // Mod not in preset, disable it
         mod.isEnabled = false;
         mod.loadOrder = undefined;

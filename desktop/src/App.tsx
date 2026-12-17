@@ -22,6 +22,12 @@ function sameModRow(a: Mod, b: Mod): boolean {
   return a === b
     || (
       a.name === b.name
+      && a.path === b.path
+      && a.modDirectory === b.modDirectory
+      && a.workshopId === b.workshopId
+      && a.isInData === b.isInData
+      && a.isInModding === b.isInModding
+      && a.isMovie === b.isMovie
       && a.isEnabled === b.isEnabled
       && a.loadOrder === b.loadOrder
       && a.humanName === b.humanName

@@ -602,28 +602,47 @@ export function buildPendingWorkshopMod(
   };
 }
 
-function workshopFolderHasValidPack(contentFolder: string, workshopId: string): boolean {
-  const folder = path.join(contentFolder, workshopId);
-  if (!fs.existsSync(folder)) return false;
+function* findWorkshopPacks(folder: string): Generator<{ filePath: string; stats: fs.Stats; isSymbolicLink: boolean }> {
+  let entries: fs.Dirent[];
   try {
-    return fs.readdirSync(folder).some((name) => {
-      if (!name.endsWith(".pack")) return false;
-      try {
-        return fs.statSync(path.join(folder, name)).size >= 32;
-      } catch {
-        return false;
-      }
-    });
+    entries = fs.readdirSync(folder, { withFileTypes: true });
   } catch {
-    return false;
+    return; // A download can be moved or removed while Steam is updating it.
+  }
+  for (const entry of entries) {
+    if (!/\.pack$/i.test(entry.name) || (!entry.isFile() && !entry.isSymbolicLink())) continue;
+    const filePath = path.join(folder, entry.name);
+    try {
+      const stats = fs.statSync(filePath);
+      if (stats.isFile() && stats.size >= 24) yield { filePath, stats, isSymbolicLink: entry.isSymbolicLink() };
+    } catch {
+      // Keep scanning the remaining files.
+    }
+  }
+  for (const entry of entries) {
+    if (entry.isDirectory()) yield* findWorkshopPacks(path.join(folder, entry.name));
   }
 }
 
-export { workshopFolderHasValidPack };
+export function workshopFolderHasValidPack(contentFolder: string, workshopId: string): boolean {
+  return !findWorkshopPacks(path.join(contentFolder, workshopId)).next().done;
+}
+
+/** A subscription can appear before Steam has finished writing its pack files. */
+export function workshopItemsNeedRescan(
+  mods: Mod[],
+  subscribedIds: string[],
+  contentFolder: string | undefined,
+): boolean {
+  if (!contentFolder) return false;
+  const loadedIds = new Set(mods.map(resolveModWorkshopId));
+  return subscribedIds.some(id => !loadedIds.has(id))
+    || mods.some(mod => mod.pendingDownload && workshopFolderHasValidPack(contentFolder, mod.workshopId));
+}
 
 async function mergeMissingSubscribedWorkshopMods(
   mods: Mod[],
-  contentFolderIds: string[],
+  installedWorkshopIds: Set<string>,
   contentFolder: string | undefined,
   game: GameDefinition,
   cacheDir: string | undefined,
@@ -660,49 +679,19 @@ async function mergeMissingSubscribedWorkshopMods(
     ? (cachedSubscribedWorkshopIds ?? [])
     : await fetchSubscribedWorkshopIds(game, log);
 
-  const subscribedSet = new Set(subscribedIds.filter(isNumericWorkshopId));
-  const missingIds = new Set<string>();
-
-  for (const prev of preserveWorkshopMods ?? []) {
-    const id = resolveModWorkshopId(prev);
-    if (id && !presentWorkshopIds.has(id) && subscribedSet.has(id)) missingIds.add(id);
-  }
-
   if (contentFolder) {
-    // Steam subscription list is authoritative for the active game — do not drop
-    // items when workshop API metadata is stale (common after a failed force-update).
-    const subscribedMissing = subscribedIds.filter(
-      id => isNumericWorkshopId(id)
-        && !presentWorkshopIds.has(id)
-        && !workshopFolderHasValidPack(contentFolder, id),
-    );
-    for (const id of subscribedMissing) missingIds.add(id);
-
-    // Empty workshop folders only stay visible while the item is still subscribed.
-    // A cache hit is not a subscription — otherwise unsubscribed items linger forever.
-    for (const folderId of contentFolderIds) {
-      if (!isNumericWorkshopId(folderId)) continue;
-      if (presentWorkshopIds.has(folderId)) continue;
-      if (workshopFolderHasValidPack(contentFolder, folderId)) continue;
-      if (subscribedSet.has(folderId)) missingIds.add(folderId);
-    }
-  }
-
-  let added = 0;
-  if (contentFolder) {
-    for (const workshopId of missingIds) {
-      mods.push(buildPendingWorkshopMod(workshopId, contentFolder, hintByWorkshopId.get(workshopId)));
-      presentWorkshopIds.add(workshopId);
+    let added = 0;
+    // A cached title or an empty folder does not establish a subscription.
+    for (const id of new Set(subscribedIds.filter(isNumericWorkshopId))) {
+      if (presentWorkshopIds.has(id) || workshopFolderHasValidPack(contentFolder, id)) continue;
+      mods.push(buildPendingWorkshopMod(id, contentFolder, hintByWorkshopId.get(id)));
       added++;
     }
-  }
-
-  if (added > 0) {
-    log?.(`Workshop: ${added} subscribed item(s) awaiting download — shown as placeholders`);
+    if (added > 0) log?.(`Workshop: ${added} subscribed item(s) awaiting download — shown as placeholders`);
   }
 
   return [...new Set([
-    ...contentFolderIds.filter(isNumericWorkshopId),
+    ...installedWorkshopIds,
     ...subscribedIds.filter(isNumericWorkshopId),
   ])];
 }
@@ -948,70 +937,54 @@ function applyLauncherModNames(mods: Mod[], game: GameDefinition, log?: LogCallb
   return applied;
 }
 
-/**
- * Build a Mod from a Workshop content subfolder.
- */
-export async function buildContentMod(
+/** Build a row for each pack in a Workshop item, sharing its metadata. */
+async function buildWorkshopItemMods(
   contentFolder: string,
-  subfolderName: string,
-): Promise<Mod | undefined> {
-  const subfolderPath = path.join(contentFolder, subfolderName);
-  if (!fs.existsSync(subfolderPath)) return undefined;
+  workshopId: string,
+  log?: LogCallback,
+): Promise<Mod[]> {
+  const itemPath = path.join(contentFolder, workshopId);
+  const packs = [...findWorkshopPacks(itemPath)];
+  if (packs.length === 0) return [];
 
-  const files = fs.readdirSync(subfolderPath, { withFileTypes: true });
-  const packFile = files.find((f) => f.name.endsWith(".pack"));
-  if (!packFile) return undefined;
+  const files = fs.readdirSync(itemPath, { withFileTypes: true });
+  const cover = files.find(f => f.isFile() && /\.(png|jpe?g)$/i.test(f.name));
+  const imgPath = cover ? path.join(itemPath, cover.name) : "";
+  const metadata = readWorkshopMetadata(itemPath);
 
-  const packPath = path.join(subfolderPath, packFile.name);
-  const imgFile = files.find((f) => f.name.endsWith(".png") || f.name.endsWith(".jpg"));
-  const imgPath = imgFile ? path.join(subfolderPath, imgFile.name) : "";
-
-  let lastChangedLocal: number | undefined;
-  let size: number | undefined;
-  let isSymbolicLink = false;
-
-  try {
-    const stats = fs.lstatSync(packPath);
-    lastChangedLocal = stats.mtimeMs;
-    size = stats.size;
-    isSymbolicLink = stats.isSymbolicLink();
-  } catch {
-    // stat failed
+  const names = new Set<string>();
+  const mods: Mod[] = [];
+  for (const { filePath, stats, isSymbolicLink } of packs) {
+    const name = path.basename(filePath);
+    const key = name.toLowerCase();
+    // The launcher resolves basenames. A top-level copy takes precedence.
+    if (names.has(key)) {
+      log?.(`  Skipping duplicate Workshop pack name: ${filePath}`);
+      continue;
+    }
+    const header = await readPackHeader(filePath, p => new NodeBinaryReader(p));
+    if (!fs.existsSync(filePath)) continue;
+    names.add(key);
+    mods.push({
+      humanName: metadata.humanName || "",
+      name,
+      path: filePath,
+      modDirectory: path.dirname(filePath),
+      imgPath,
+      workshopId,
+      isEnabled: false,
+      isInData: false,
+      isSymbolicLink,
+      lastChangedLocal: stats.mtimeMs,
+      isDeleted: false,
+      isMovie: header.isMovie,
+      size: stats.size,
+      dependencyPacks: header.dependencyPacks,
+      author: metadata.author || "",
+      tags: metadata.tags || ["mod"],
+    });
   }
-
-  // Read Workshop metadata
-  const metadata = readWorkshopMetadata(subfolderPath);
-
-  // Read pack header
-  let isMovie = false;
-  let dependencyPacks: string[] = [];
-  try {
-    const header = await readPackHeader(packPath, (p) => new NodeBinaryReader(p));
-    isMovie = header.isMovie;
-    dependencyPacks = header.dependencyPacks;
-  } catch {
-    // Header read failed
-  }
-
-  return {
-    humanName: metadata.humanName || "",
-    name: packFile.name,
-    path: packPath,
-    modDirectory: subfolderPath,
-    imgPath,
-    workshopId: subfolderName,
-    isEnabled: false,
-    isInData: false,
-    isSymbolicLink,
-    loadOrder: undefined,
-    lastChangedLocal,
-    isDeleted: false,
-    isMovie,
-    size,
-    dependencyPacks,
-    author: metadata.author || "",
-    tags: metadata.tags || ["mod"],
-  };
+  return mods;
 }
 
 // ─── Full Mod Scan ───────────────────────────────────────────────────────────
@@ -1019,11 +992,13 @@ export async function buildContentMod(
 export interface ScanResult {
   mods: Mod[];
   vanillaPacks: Set<string>;
-  /** Workshop folder names found under the content directory (subscribed items). */
+  /** Workshop IDs with a discovered pack or a live Steam subscription. */
   subscribedWorkshopIds: string[];
 }
 
 export interface ScanModsOptions {
+  /** Keep current profile edits when refreshing the files for the same game. */
+  preserveProfileState?: boolean;
   /** Skip Steam/network workshop fetches; use on-disk cache only for fast startup. */
   deferNetwork?: boolean;
   /** Keep these workshop mods visible while Steam re-downloads local content. */
@@ -1247,17 +1222,16 @@ export async function scanMods(
   }
 
   // Scan Workshop content folder
-  const contentFolderIds: string[] = [];
+  const installedWorkshopIds = new Set<string>();
   if (folderPaths.contentFolder && fs.existsSync(folderPaths.contentFolder)) {
     log?.("Scanning Workshop content folder...");
     const contentModCount = mods.length;
     const entries = fs.readdirSync(folderPaths.contentFolder, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      contentFolderIds.push(entry.name);
+      if (!isNumericWorkshopId(entry.name) || (!entry.isDirectory() && !entry.isSymbolicLink())) continue;
       try {
-        const mod = await buildContentMod(folderPaths.contentFolder, entry.name);
-        if (mod) {
+        for (const mod of await buildWorkshopItemMods(folderPaths.contentFolder, entry.name, log)) {
+          installedWorkshopIds.add(entry.name);
           // Check if same pack exists in data/ (prefer data version)
           const duplicateInData = mods.find((m) => m.name === mod.name && m.isInData);
           if (duplicateInData) {
@@ -1266,7 +1240,6 @@ export async function scanMods(
           }
           mods.push(mod);
         }
-        // Empty workshop folders are handled via live subscription list only.
       } catch (e) {
         log?.(`  Error reading Workshop mod ${entry.name}: ${e}`);
       }
@@ -1278,7 +1251,7 @@ export async function scanMods(
 
   const workshopIds = await mergeMissingSubscribedWorkshopMods(
     mods,
-    contentFolderIds,
+    installedWorkshopIds,
     folderPaths.contentFolder,
     game,
     cacheDir,

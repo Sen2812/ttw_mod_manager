@@ -12,7 +12,7 @@ import { useT } from "../i18n";
 import {
   GripVertical, Package, Info, ArrowDown, ArrowUp,
   AlertTriangle, DownloadCloud, RefreshCw, Loader2, FolderInput, X, Plus, ListOrdered,
-  ArrowLeftFromLine, ArrowRightFromLine, Layers, PackageCheck, SearchX,
+  ArrowLeftFromLine, ArrowRightFromLine, Layers, PackageCheck, SearchX, ScanLine,
 } from "lucide-react";
 import clsx from "clsx";
 import type { Mod, ModConflictStats } from "../types";
@@ -200,7 +200,7 @@ const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }:
         <ModCoverFallback tags={workshopTags} />
       </div>
       <div className="mod-meta flex-1 min-w-0">
-        <div title={displayName} className={clsx(
+        <div title={displayName === mod.name ? displayName : `${displayName} · ${mod.name}`} className={clsx(
           "mod-name text-sm truncate",
           emphasized ? "text-morandi-text font-medium" : "text-morandi-text-secondary",
         )}>
@@ -749,6 +749,19 @@ export default function ModList() {
     }
   }, [mods, setMods, markDirty, t]);
 
+  const handleRescan = useCallback(async () => {
+    setIsScanning(true);
+    try {
+      const { mods, subscribedWorkshopIds } = await window.api.scanMods();
+      setMods(mods);
+      useStore.setState({ subscribedWorkshopIds });
+    } catch (e) {
+      setImportMessage(t("modlist.rescanFailed", { error: String(e) }));
+    } finally {
+      setIsScanning(false);
+    }
+  }, [setIsScanning, setMods, t]);
+
   const handleCheckUpdates = useCallback(async () => {
     setIsCheckingUpdates(true);
     try {
@@ -951,6 +964,16 @@ export default function ModList() {
         >
           <FolderInput className="w-3.5 h-3.5" />
           {t("modlist.importLocal")}
+        </button>
+        <button
+          type="button"
+          onClick={handleRescan}
+          disabled={isScanning || isCheckingUpdates || profileSwitching}
+          className="btn-morandi-ghost text-xs flex items-center gap-1"
+          title={t("modlist.rescanTooltip")}
+        >
+          <ScanLine className="w-3.5 h-3.5" />
+          {t("modlist.rescan")}
         </button>
         <button
           onClick={handleCheckUpdates}
