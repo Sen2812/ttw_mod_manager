@@ -151,6 +151,7 @@ describe("unit encyclopedia", () => {
       const swordsmen = byKey.get("wh_main_emp_inf_swordsmen")!;
       expect(swordsmen.origin).toBe("override");
       expect(swordsmen.stats.meleeAttack).toBe(45);
+      expect(swordsmen.vanillaBaseline?.meleeAttack).toBe(30);
       expect(swordsmen.races).toEqual(["wh_main_emp_empire"]);
       expect(swordsmen.section).toBe("infantry");
       expect(swordsmen.sectionName).toBe("Infantry");

@@ -42,5 +42,6 @@ export type {
   UnitMount,
   UnitOrigin,
   UnitTactics,
+  UnitVanillaBaseline,
   UnitWeapon,
 } from "./unit-catalogue";

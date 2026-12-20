@@ -218,6 +218,18 @@ describe("unit catalogue", () => {
       expect(changed.name).toBe("Vanilla Sword");
       expect(changed.stats.morale).toBe(99);
       expect(changed.sourceChain).toEqual(["db.pack", "mod.pack"]);
+      expect(changed.vanillaBaseline).toMatchObject({
+        morale: 55,
+        armour: 30,
+        meleeAttack: 30,
+        health: 70 * 100,
+        healthPerModel: 70,
+        modelCount: 100,
+        recruitmentCost: 300,
+        meleeDamage: 20,
+        meleeApDamage: 8,
+      });
+      expect(created.vanillaBaseline).toBeNull();
       expect(changed.icon).toBe("ui/units/icons/card_sword.png");
       // No infopic for this card → portrait stays empty (no porthole degradation).
       expect(changed.portrait).toBe("");

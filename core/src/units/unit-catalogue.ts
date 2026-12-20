@@ -170,6 +170,32 @@ export interface UnitMount {
   ancillaryKey: string;
 }
 
+/**
+ * Vanilla (db.pack) snapshot of the combat numbers the unit card highlights.
+ * Present for override / stats units so the UI can show Δ vs the base game.
+ * Null fields mean the vanilla unit had no weapon of that type.
+ */
+export interface UnitVanillaBaseline {
+  recruitmentCost: number;
+  upkeepCost: number;
+  modelCount: number;
+  health: number;
+  healthPerModel: number;
+  armour: number;
+  morale: number;
+  meleeAttack: number;
+  meleeDefence: number;
+  chargeBonus: number;
+  shieldBlockChance: number;
+  meleeDamage: number | null;
+  meleeApDamage: number | null;
+  missileRange: number | null;
+  /** Card ammunition (`primary_ammo ÷ shots_per_volley`). */
+  missileAmmo: number | null;
+  missileDamage: number | null;
+  missileApDamage: number | null;
+}
+
 export interface UnitInfo {
   /** main_units.unit */
   key: string;
@@ -187,6 +213,11 @@ export interface UnitInfo {
   sourcePack: string;
   /** Every pack that defined a main_units/land_units row for this unit, lowest priority first. */
   sourceChain: string[];
+  /**
+   * Key card stats from the vanilla row when this unit overrides or edits one.
+   * Null for new / pure-vanilla units.
+   */
+  vanillaBaseline: UnitVanillaBaseline | null;
   modelCount: number;
   /** DB field that holds the model count: num_men | num_mounts | num_engines */
   modelCountField: string;
@@ -334,6 +365,12 @@ function uiPackNames(dataDir: string): string[] {
   }
 }
 
+/** Prefer the vanilla (db.pack) candidate for a table key; undefined when vanilla never defined it. */
+function vanillaRow(effective: EffectiveRows, table: string, key: string | null | undefined): Values | undefined {
+  if (!key) return undefined;
+  return effective.chains.get(table)?.get(key)?.find((c) => c.fromVanilla)?.values;
+}
+
 /** Entity that represents the unit's body: mount > engine > articulated vehicle > man. */
 function bodyEntity(effective: EffectiveRows, land: Values): Values | undefined {
   const entities = effective.tables.get("battle_entities_tables");
@@ -350,6 +387,102 @@ function bodyEntity(effective: EffectiveRows, land: Values): Values | undefined 
     entityOf("land_unit_articulated_vehicles_tables", "articulated_entity", "articulated_record") ??
     entities?.get(str(land.man_entity))?.values
   );
+}
+
+/** Same resolution as `bodyEntity`, but prefers vanilla rows for mount / entity lookups. */
+function bodyEntityVanilla(effective: EffectiveRows, land: Values): Values | undefined {
+  const via = (table: string, field: string, landField: string): Values | undefined => {
+    const ref = str(land[landField]);
+    if (!ref) return undefined;
+    const parent = vanillaRow(effective, table, ref) ?? rowOf(effective, table, ref)?.values;
+    if (parent) {
+      const entityKey = str(parent[field]);
+      return vanillaRow(effective, "battle_entities_tables", entityKey)
+        ?? rowOf(effective, "battle_entities_tables", entityKey)?.values;
+    }
+    return vanillaRow(effective, "battle_entities_tables", ref)
+      ?? effective.tables.get("battle_entities_tables")?.get(ref)?.values;
+  };
+  return (
+    via("mounts_tables", "entity", "mount") ??
+    via("battlefield_engines_tables", "battle_entity", "engine") ??
+    via("land_unit_articulated_vehicles_tables", "articulated_entity", "articulated_record") ??
+    vanillaRow(effective, "battle_entities_tables", str(land.man_entity))
+    ?? effective.tables.get("battle_entities_tables")?.get(str(land.man_entity))?.values
+  );
+}
+
+/**
+ * Card-facing vanilla numbers for an override / stats unit.
+ * Returns null when the unit has no vanilla main_units + land_units rows.
+ */
+function vanillaBaselineOf(
+  effective: EffectiveRows,
+  mainChain: Candidate[],
+  landChain: Candidate[],
+): UnitVanillaBaseline | null {
+  const main = mainChain.find((c) => c.fromVanilla)?.values;
+  const land = landChain.find((c) => c.fromVanilla)?.values;
+  if (!main || !land) return null;
+
+  const entity = bodyEntityVanilla(effective, land);
+  const { count } = modelCount(main, land);
+  const healthPerModel = num(land.bonus_hit_points) + num(entity?.hit_points);
+
+  const armourKey = str(land.armour);
+  const armour = num(
+    (vanillaRow(effective, "unit_armour_types_tables", armourKey) ?? rowOf(effective, "unit_armour_types_tables", armourKey)?.values)
+      ?.armour_value,
+  );
+  const shieldKey = str(land.shield);
+  const shieldBlockChance = num(
+    (vanillaRow(effective, "unit_shield_types_tables", shieldKey) ?? rowOf(effective, "unit_shield_types_tables", shieldKey)?.values)
+      ?.missile_block_chance,
+  );
+
+  const meleeKey = str(land.primary_melee_weapon);
+  const melee = meleeKey
+    ? (vanillaRow(effective, "melee_weapons_tables", meleeKey) ?? rowOf(effective, "melee_weapons_tables", meleeKey)?.values)
+    : undefined;
+
+  let missileWeaponKey = str(land.primary_missile_weapon);
+  if (!missileWeaponKey) {
+    const engineKey = str(land.engine);
+    const engine = vanillaRow(effective, "battlefield_engines_tables", engineKey)
+      ?? rowOf(effective, "battlefield_engines_tables", engineKey)?.values;
+    missileWeaponKey = str(engine?.missile_weapon);
+  }
+  const missileWeapon = missileWeaponKey
+    ? (vanillaRow(effective, "missile_weapons_tables", missileWeaponKey)
+      ?? rowOf(effective, "missile_weapons_tables", missileWeaponKey)?.values)
+    : undefined;
+  const projectileKey = str(missileWeapon?.default_projectile);
+  const projectile = projectileKey
+    ? (vanillaRow(effective, "projectiles_tables", projectileKey) ?? rowOf(effective, "projectiles_tables", projectileKey)?.values)
+    : undefined;
+
+  const shotsPerVolley = Math.max(1, num(projectile?.shots_per_volley) || 1);
+  const rawAmmo = num(land.primary_ammo);
+
+  return {
+    recruitmentCost: num(main.recruitment_cost),
+    upkeepCost: num(main.upkeep_cost),
+    modelCount: count,
+    health: Math.round(healthPerModel * count),
+    healthPerModel,
+    armour,
+    morale: num(land.morale),
+    meleeAttack: num(land.melee_attack),
+    meleeDefence: num(land.melee_defence),
+    chargeBonus: num(land.charge_bonus),
+    shieldBlockChance,
+    meleeDamage: melee ? num(melee.damage) : null,
+    meleeApDamage: melee ? num(melee.ap_damage) : null,
+    missileRange: projectile ? num(projectile.effective_range) : null,
+    missileAmmo: projectile ? Math.round(rawAmmo / shotsPerVolley) : null,
+    missileDamage: projectile ? num(projectile.damage) : null,
+    missileApDamage: projectile ? num(projectile.ap_damage) : null,
+  };
 }
 
 function modelCount(main: Values, land: Values): { count: number; field: string } {
@@ -680,6 +813,10 @@ export function buildUnitInfos(
     const landChain = landChains.get(landKey) ?? [];
 
     const origin = originOf(mainChain, landChain);
+    const vanillaBaseline =
+      origin === "override" || origin === "stats"
+        ? vanillaBaselineOf(effective, mainChain, landChain)
+        : null;
 
     const sourceChain: string[] = [];
     for (const candidate of [...mainChain, ...landChain]) {
@@ -804,6 +941,7 @@ export function buildUnitInfos(
       origin,
       sourcePack: main.sourceName,
       sourceChain,
+      vanillaBaseline,
       modelCount: count,
       modelCountField: field,
       recruitmentCost: num(main.values.recruitment_cost),
