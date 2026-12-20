@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import type { Mod, TranslationLocFile } from "../types";
 import { useT } from "../i18n";
+import { useModDisplayName } from "../hooks/useWorkshopTitles";
 import { useStore } from "../store";
 import { groupTranslationEntries, inspectTranslationGroup, type ConsistencyGroup } from "@core/translation/translation-consistency";
 import TranslationConsistencyPanel from "./TranslationConsistencyPanel";
@@ -27,6 +28,7 @@ function message(reason: unknown) { return reason instanceof Error ? reason.mess
 
 export default function TranslationModal({ mod, onClose, backLabel }: { mod: Mod; onClose: () => void; backLabel?: string }) {
   const t = useT();
+  const displayName = useModDisplayName(mod, mod.name);
   const dialog = useRef<HTMLDialogElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [files, setFiles] = useState<TranslationLocFile[] | null>(null);
@@ -395,7 +397,7 @@ export default function TranslationModal({ mod, onClose, backLabel }: { mod: Mod
         </button>
         <div className="min-w-0 flex-1">
           <h1 id="translation-workspace-title" className="text-xs font-medium text-morandi-text-muted">{t("translation.workbench")}</h1>
-          <p className="truncate text-base font-semibold" title={mod.humanName || mod.name}>{mod.humanName || mod.name}</p>
+          <p className="truncate text-base font-semibold" title={displayName}>{displayName}</p>
         </div>
         {current && <div className="flex shrink-0 items-center gap-2">
           <input className="input-morandi h-8 w-24 lg:w-28" aria-label={t("translation.sourceLanguage")} title={t("translation.sourceLanguage")} disabled={isWorking || closing} value={sourceLanguage} onChange={(e) => setSourceLanguage(e.target.value)} onBlur={(e) => setSourceLanguage(e.target.value.trim() || "English")} />

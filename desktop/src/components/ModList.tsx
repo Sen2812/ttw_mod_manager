@@ -22,10 +22,10 @@ import ModListFiltersBar, { type CatalogSortDirection, type CatalogSortMode } fr
 import ModCoverFallback from "./ModCoverFallback";
 import ModRowTags from "./ModRowTags";
 import { useModListVirtualizer, VirtualModRows } from "./VirtualModRows";
-import { useWorkshopTitlePrefetch } from "../hooks/useWorkshopTitlePrefetch";
+import { useModDisplayName, useWorkshopTitles } from "../hooks/useWorkshopTitles";
 import { getModDependencyIssues } from "@core/mod-manager/dependency-checker";
 import { getModWorkshopTags } from "@core/mod-manager/category-utils";
-import { getModDisplayName, getModSourceType, isLocalMod } from "@core/mod-manager/mod-display";
+import { getModDisplayName, getModSourceType, isLocalMod, type WorkshopTitles } from "@core/mod-manager/mod-display";
 import { formatAddedTime, modAddedTime } from "../utils/format-added-time";
 import { isModOutdated } from "@core/mod-manager/workshop-update-status";
 import { sortByAddedTime, sortByName, getEnabledModsInLoadOrder } from "@core/mod-manager/mod-sorting";
@@ -54,19 +54,20 @@ function parseProfileDragId(id: string): string | null {
   return id.slice(PROFILE_PREFIX.length);
 }
 
-function modLabel(mods: Mod[], packName: string): string {
+function modLabel(mods: Mod[], packName: string, workshopTitles: Readonly<WorkshopTitles>): string {
   const m = mods.find(x => x.name === packName);
-  return m ? getModDisplayName(m) : packName.replace(/\.pack$/i, "");
+  return m ? getModDisplayName(m, workshopTitles) : packName.replace(/\.pack$/i, "");
 }
 
 function buildOverwriteTooltip(
   t: (key: string, params?: Record<string, string | number>) => string,
   stats: ModConflictStats,
   mods: Mod[],
+  workshopTitles: Readonly<WorkshopTitles>,
 ): string {
   const lines: string[] = [];
-  const beatNames = stats.overwrites?.slice(0, 3).map(r => modLabel(mods, r.modName));
-  const loseNames = stats.overwrittenBy?.slice(0, 3).map(r => modLabel(mods, r.modName));
+  const beatNames = stats.overwrites?.slice(0, 3).map(r => modLabel(mods, r.modName, workshopTitles));
+  const loseNames = stats.overwrittenBy?.slice(0, 3).map(r => modLabel(mods, r.modName, workshopTitles));
 
   if (stats.wins > 0 && beatNames?.length) {
     lines.push(t("modlist.rowOverwriteBeats", { mods: beatNames.join(" · ") }));
@@ -175,7 +176,7 @@ interface ModRowMetaProps {
 
 const ModRowMeta = memo(function ModRowMeta({ mod, emphasized, addedTimeLabel }: ModRowMetaProps) {
   const t = useT();
-  const displayName = getModDisplayName(mod);
+  const displayName = useModDisplayName(mod);
   const workshopTags = getModWorkshopTags(mod);
   const thumbSrc = mod.imgPath ? `file:///${mod.imgPath.replace(/\\/g, "/")}` : null;
 
@@ -424,10 +425,11 @@ const ProfileModRow = memo(function ProfileModRow({
 });
 
 function DragOverlayContent({ mod }: { mod: Mod }) {
+  const displayName = useModDisplayName(mod);
   return (
     <div className="drag-overlay flex items-center gap-3 px-4 py-2.5">
       <GripVertical className="w-4 h-4 text-morandi-accent" />
-      <div className="text-sm font-medium text-morandi-text truncate">{getModDisplayName(mod)}</div>
+      <div className="text-sm font-medium text-morandi-text truncate">{displayName}</div>
     </div>
   );
 }
@@ -491,6 +493,7 @@ function ModPanel({
 
 export default function ModList() {
   const t = useT();
+  const workshopTitles = useWorkshopTitles();
   const setMods = useStore(s => s.setMods);
   const mods = useStore(s => s.mods);
   const isScanning = useStore(s => s.isScanning);
@@ -539,7 +542,7 @@ export default function ModList() {
     return () => window.clearTimeout(id);
   }, [importMessage]);
 
-  const filterOptions = useMemo(() => ({ tagLabel }), [tagLabel]);
+  const filterOptions = useMemo(() => ({ tagLabel, workshopTitles }), [tagLabel, workshopTitles]);
   const filtersActive = hasActiveModFilters(modFilters);
   const availableTags = useMemo(
     () => collectModFilterTags(mods.filter(m => !m.isEnabled)),
@@ -919,25 +922,16 @@ export default function ModList() {
     if (!overwriteStatsMap) return map;
     for (const [name, stats] of Object.entries(overwriteStatsMap)) {
       if (stats.wins > 0 || stats.losses > 0) {
-        map[name] = buildOverwriteTooltip(t, stats, mods);
+        map[name] = buildOverwriteTooltip(t, stats, mods, workshopTitles);
       }
     }
     return map;
-  }, [overwriteStatsMap, mods, t]);
+  }, [overwriteStatsMap, mods, t, workshopTitles]);
 
   const catalogScrollRef = useRef<HTMLDivElement>(null);
   const profileScrollRef = useRef<HTMLDivElement>(null);
   const catalogVirtualizer = useModListVirtualizer(catalogMods.length, catalogScrollRef);
   const profileVirtualizer = useModListVirtualizer(profileMods.length, profileScrollRef);
-  const { queueVisibleRange } = useWorkshopTitlePrefetch(mods);
-
-  const handleCatalogVisibleRange = useCallback((start: number, end: number) => {
-    queueVisibleRange(catalogMods, start, end);
-  }, [catalogMods, queueVisibleRange]);
-
-  const handleProfileVisibleRange = useCallback((start: number, end: number) => {
-    queueVisibleRange(profileMods, start, end);
-  }, [profileMods, queueVisibleRange]);
 
   useEffect(() => {
     catalogScrollRef.current?.scrollTo({ top: 0 });
@@ -1075,7 +1069,6 @@ export default function ModList() {
                 virtualizer={catalogVirtualizer}
                 items={catalogMods}
                 getItemKey={(mod) => mod.name}
-                onVisibleRangeChange={handleCatalogVisibleRange}
                 renderItem={(mod) => (
                   <CatalogModRow
                     mod={mod}
@@ -1141,7 +1134,6 @@ export default function ModList() {
                   virtualizer={profileVirtualizer}
                   items={profileMods}
                   getItemKey={(mod) => mod.name}
-                  onVisibleRangeChange={handleProfileVisibleRange}
                   renderItem={(mod) => (
                     <ProfileModRow
                       mod={mod}

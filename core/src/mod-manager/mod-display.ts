@@ -34,10 +34,30 @@ export function isUsableWorkshopTitle(
   return true;
 }
 
-/** Preferred UI label: workshop title → pack file stem. */
-export function getModDisplayName(mod: Pick<Mod, "humanName" | "name" | "workshopId">): string {
+export type WorkshopTitleLocale = "zh" | "en";
+export type WorkshopTitles = Record<string, string>;
+
+export const STEAM_WORKSHOP_TITLE_LANGUAGES = { zh: "schinese", en: "english" } as const;
+export const WORKSHOP_TITLE_BATCH_SIZE = 50;
+
+/** Preferred UI label: localized Workshop title → existing title → pack file stem. */
+export function getModDisplayName(
+  mod: Pick<Mod, "humanName" | "name" | "workshopId"> & Partial<Pick<Mod, "isInData">>,
+  localizedTitles?: Readonly<WorkshopTitles>,
+  fallbackName = mod.name.replace(/\.pack$/i, ""),
+): string {
+  const id = localizedTitles && getWorkshopTitleId(mod);
+  const localizedTitle = id ? localizedTitles?.[id] : undefined;
+  if (id && isUsableWorkshopTitle(localizedTitle, id)) return localizedTitle.trim();
   if (isUsableWorkshopTitle(mod.humanName, mod.workshopId)) return mod.humanName.trim();
-  return mod.name.replace(/\.pack$/i, "");
+  return fallbackName;
+}
+
+/** Only Workshop mods are eligible for a localized Workshop title. */
+export function getWorkshopTitleId(
+  mod: Pick<Mod, "workshopId" | "name"> & Partial<Pick<Mod, "isInData">>,
+): string | undefined {
+  return mod.isInData ? undefined : resolveModWorkshopId(mod);
 }
 
 /** Apply a workshop title when it passes validation. */

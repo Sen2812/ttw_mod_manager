@@ -15,6 +15,7 @@ import ConfirmDialog from "./components/ConfirmDialog";
 import AppUpdateDialog from "./components/AppUpdateDialog";
 import type { BootstrapResponse, Mod, ModsUpdatedPayload } from "./types";
 import { enabledModsSignature } from "./utils/enabled-mods-signature";
+import { useWorkshopTitleSync } from "./hooks/useWorkshopTitles";
 
 const EncyclopediaPage = lazy(() => import("./components/encyclopedia/EncyclopediaPage"));
 const TranslationPage = lazy(() => import("./components/TranslationPage"));
@@ -101,6 +102,7 @@ function ApiMissingScreen() {
 
 function AppShell() {
   const t = useT();
+  useWorkshopTitleSync();
   const { setMods, setPresets, setGames, setCurrentGame, setFolderPaths, setIsScanning, saveCurrentState } = useStore();
   const showEncyclopedia = useStore((s) => s.activeView === "encyclopedia" && s.currentGame === "wh3");
   const showTranslation = useStore((s) => s.activeView === "translation");

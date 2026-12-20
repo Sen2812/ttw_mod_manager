@@ -4,7 +4,7 @@ import { Loader2, Search, Swords, X } from "lucide-react";
 import clsx from "clsx";
 import { useI18nStore, useT } from "../../i18n";
 import type { EncyclopediaSkinArt, EncyclopediaStatScale, EncyclopediaUnit, Mod, ModUnitsResult } from "../../types";
-import { getModDisplayName } from "@core/mod-manager/mod-display";
+import { useModDisplayName } from "../../hooks/useWorkshopTitles";
 import { clearGameImageCache } from "../../hooks/useGameImage";
 import UnitInfoPanel from "../encyclopedia/UnitInfoPanel";
 import { ImageScopeContext, SkinArtContext } from "../encyclopedia/skin";
@@ -40,6 +40,7 @@ interface ModUnitsModalProps {
 
 export default function ModUnitsModal({ mod, onClose }: ModUnitsModalProps) {
   const t = useT();
+  const displayName = useModDisplayName(mod);
   const locale = useI18nStore((s) => s.locale);
   const [result, setResult] = useState<ModUnitsResult | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export default function ModUnitsModal({ mod, onClose }: ModUnitsModalProps) {
         <div className="wh-panel-header">
           <Swords className="w-4 h-4 wh-icon-gold shrink-0" />
           <h2 className="wh-title text-base flex-1 truncate">
-            {t("units.title", { name: getModDisplayName(mod) })}
+            {t("units.title", { name: displayName })}
           </h2>
           <button type="button" onClick={onClose} className="wh-modal-close" aria-label={t("common.close")}>
             <X className="w-4 h-4" />

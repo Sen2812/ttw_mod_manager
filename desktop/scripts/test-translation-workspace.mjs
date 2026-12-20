@@ -19,6 +19,7 @@ import TopBar from "./src/components/TopBar";
 import SettingsPage from "./src/components/SettingsPage";
 import { useStore } from "./src/store";
 import { useI18nStore } from "./src/i18n";
+import { useWorkshopTitleSync } from "./src/hooks/useWorkshopTitles";
 import "./src/themes.css";
 import "./src/index.css";
 const row = (key, text) => ({ key, text, tooltip: false });
@@ -52,6 +53,13 @@ useStore.setState({ games: [{ id: "wh3", name: "Total War: Warhammer III" }], mo
   }),
 ] });
 window.api = {
+  getCachedWorkshopTitles: async () => ({ zh: {}, en: {} }),
+  fetchWorkshopLocalizedTitles: async (gameId, locale, ids) => {
+    if (!window.testLocalizedTitles) return null;
+    if (gameId !== "wh3" || ids.join(",") !== chosenMod.workshopId) throw new Error("Unexpected title query");
+    if (locale === "zh" && window.holdChineseTitle) return new Promise((resolve) => { window.finishChineseTitle = resolve; });
+    return { [chosenMod.workshopId]: locale === "zh" ? "工坊中文标题" : "English Workshop title" };
+  },
   getTranslatableMods: async () => ({
     paths: useStore.getState().mods.filter((mod) => !mod.pendingDownload && mod.name !== "no-loc.pack").map((mod) => mod.path),
     unreadable: 0,
@@ -95,6 +103,7 @@ window.api = {
   },
 };
 function Fixture() {
+  useWorkshopTitleSync();
   const view = useStore((state) => state.activeView);
   const [detailOpen, setDetailOpen] = React.useState(false);
   return <div className="app-shell flex flex-col"><TopBar />{view === "translation" ? <TranslationPage /> : <button onClick={() => setDetailOpen(true)}>Fixture Mod details</button>}{detailOpen && <TranslationModal mod={chosenMod} onClose={() => setDetailOpen(false)} />}<SettingsPage /></div>;
@@ -393,7 +402,35 @@ const browserTest = async () => {
   assert(window.calls.length === beforeConflict, "Local reuse after reopening should need no model request");
   closeFixture();
   await wait(() => !document.querySelector("dialog"));
-  return "Translation workspace, settings reload, concurrent deduplication, cross-page reuse, conflict review and reopening verified.";
+
+  window.testLocalizedTitles = true;
+  nav()[2].click();
+  window.setLocale("en");
+  await wait(() => button("English Workshop title"));
+  window.holdChineseTitle = true;
+  window.setLocale("zh");
+  await wait(() => window.finishChineseTitle);
+  window.setLocale("en");
+  await wait(() => navLabels().startsWith("Mods|") && button("English Workshop title"));
+  window.finishChineseTitle({ "3825217223": "过期的工坊标题" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert(button("English Workshop title") && !button("过期的工坊标题"), "A late Chinese response must not replace an English title");
+  window.holdChineseTitle = false;
+  window.setLocale("zh");
+  await wait(() => button("工坊中文标题"));
+  const localizedSearch = document.querySelector("main input[type=search]");
+  input(localizedSearch, "工坊中文标题");
+  await wait(() => document.querySelector(".translation-mod-grid")?.children.length === 1 && button("工坊中文标题"));
+  button("工坊中文标题").click();
+  await wait(() => document.querySelector('dialog p[title="工坊中文标题"]'));
+  window.setLocale("en");
+  await wait(() => document.querySelector('dialog p[title="English Workshop title"]'));
+  document.querySelector('button[aria-label="Back to mod gallery"]').click();
+  await wait(() => !document.querySelector("dialog"));
+  input(localizedSearch, "");
+  window.setLocale("zh");
+  nav()[0].click();
+  return "Translation workspace, settings reload, consistency, reopening and localized Workshop titles verified.";
 };
 
 const wideGalleryTest = async () => {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useStore } from "../store";
 import { useT } from "../i18n";
+import { useModDisplayName } from "../hooks/useWorkshopTitles";
 import { DownloadCloud, Loader2 } from "lucide-react";
 import clsx from "clsx";
 import type { DependencyIssue } from "@core/mod-manager/dependency-checker";
@@ -17,6 +18,8 @@ interface RequiredModIssueRowProps {
 
 export default function RequiredModIssueRow({ issue, onModsUpdated }: RequiredModIssueRowProps) {
   const t = useT();
+  const matched = useStore((s) => issue.matchedModName ? s.mods.find((mod) => mod.name === issue.matchedModName) : undefined);
+  const displayName = useModDisplayName(matched, issue.displayName) || issue.displayName;
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -64,7 +67,7 @@ export default function RequiredModIssueRow({ issue, onModsUpdated }: RequiredMo
     return (
       <li className="flex items-center gap-3 py-2 border-b border-morandi-border-light/60 last:border-0">
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-morandi-text truncate">{issue.displayName}</div>
+          <div className="text-sm font-medium text-morandi-text truncate">{displayName}</div>
           <div className="text-[11px] text-morandi-text-muted font-mono truncate mt-0.5">{subtitle}</div>
           {issue.matchedModName && (
             <div className="text-[11px] text-morandi-text-secondary mt-0.5">
@@ -102,7 +105,7 @@ export default function RequiredModIssueRow({ issue, onModsUpdated }: RequiredMo
     return (
       <li className="flex items-center gap-3 py-2 border-b border-morandi-border-light/60 last:border-0">
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-morandi-text truncate">{issue.displayName}</div>
+          <div className="text-sm font-medium text-morandi-text truncate">{displayName}</div>
           <div className="text-[11px] text-morandi-text-muted font-mono truncate mt-0.5">{subtitle}</div>
           <div className="text-[11px] text-morandi-danger mt-0.5">{t("dependency.status.not_subscribed")}</div>
           {actionError && <div className="text-[11px] text-morandi-danger mt-0.5">{actionError}</div>}
@@ -126,7 +129,7 @@ export default function RequiredModIssueRow({ issue, onModsUpdated }: RequiredMo
     return (
       <li className="flex items-center gap-3 py-2 border-b border-morandi-border-light/60 last:border-0">
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-medium text-morandi-text truncate">{issue.displayName}</div>
+          <div className="text-sm font-medium text-morandi-text truncate">{displayName}</div>
           <div className="text-[11px] text-morandi-text-muted font-mono truncate mt-0.5">{subtitle}</div>
           <div className="text-[11px] text-morandi-warning mt-0.5">{t("dependency.status.not_downloaded")}</div>
           {actionError && <div className="text-[11px] text-morandi-danger mt-0.5">{actionError}</div>}
@@ -149,7 +152,7 @@ export default function RequiredModIssueRow({ issue, onModsUpdated }: RequiredMo
   return (
     <li className="flex items-center gap-3 py-2 border-b border-morandi-border-light/60 last:border-0">
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-morandi-text truncate">{issue.displayName}</div>
+        <div className="text-sm font-medium text-morandi-text truncate">{displayName}</div>
         <div className="text-[11px] text-morandi-text-muted font-mono truncate mt-0.5">{subtitle}</div>
         <div className="text-[11px] text-morandi-danger mt-0.5">{t("dependency.status.not_downloaded")}</div>
       </div>

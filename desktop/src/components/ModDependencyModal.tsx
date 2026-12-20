@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { X, AlertTriangle, Package, Loader2 } from "lucide-react";
 import clsx from "clsx";
 import { getModDependencyIssues } from "@core/mod-manager/dependency-checker";
-import { getModDisplayName } from "@core/mod-manager/mod-display";
+import { useModDisplayName } from "../hooks/useWorkshopTitles";
 import RequiredModIssueRow from "./RequiredModIssueRow";
 import type { Mod } from "../types";
 
@@ -23,6 +23,7 @@ export default function ModDependencyModal() {
     () => mods.find(m => m.name === focusModName),
     [mods, focusModName],
   );
+  const displayName = useModDisplayName(mod);
 
   const issues = useMemo(() => {
     if (!mod) return [];
@@ -49,8 +50,6 @@ export default function ModDependencyModal() {
   }, [show, close]);
 
   if (!show || !mod) return null;
-
-  const displayName = getModDisplayName(mod);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">

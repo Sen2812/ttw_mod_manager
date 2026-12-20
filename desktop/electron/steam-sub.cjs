@@ -302,6 +302,24 @@ if (command === "getDependencies") {
     if (process.send) process.send({ results });
     setTimeout(() => process.exit(0), 200);
   })();
+} else if (command === "getWorkshopTitles") {
+  const appId = Number(process.argv[2]);
+  const [language, rawIds] = (process.argv[4] ?? "").split(":", 2);
+  void (async () => {
+    try {
+      if (language !== "schinese" && language !== "english") throw new Error("Unsupported Workshop title language");
+      const client = steamworks.init(appId);
+      const ids = parseItemIds(rawIds);
+      const { items } = await client.workshop.getItems(ids, { language });
+      const titles = Object.fromEntries(items.filter(item => item?.publishedFileId != null)
+        .map(item => [item.publishedFileId.toString(), item.title]));
+      if (process.send) process.send({ titles });
+    } catch (e) {
+      if (process.send) process.send({ __error: String(e) });
+    } finally {
+      setTimeout(() => process.exit(0), 200);
+    }
+  })();
 } else if (command === "getSubscriptionTimes") {
   const appId = Number(process.argv[2]);
   let client;

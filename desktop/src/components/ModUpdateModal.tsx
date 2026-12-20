@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { X, Package, Download, Loader2 } from "lucide-react";
 import clsx from "clsx";
 import { getModUpdateStatus } from "@core/mod-manager/workshop-update-status";
-import { getModDisplayName } from "@core/mod-manager/mod-display";
+import { useModDisplayName } from "../hooks/useWorkshopTitles";
 import ConfirmDialog from "./ConfirmDialog";
 
 function formatDate(ts?: number): string {
@@ -28,6 +28,7 @@ export default function ModUpdateModal() {
     [mods, focusModName],
   );
 
+  const displayName = useModDisplayName(mod);
   const status = mod ? getModUpdateStatus(mod) : "unknown";
 
   useEffect(() => {
@@ -42,8 +43,6 @@ export default function ModUpdateModal() {
   }, [show, confirmOpen, isUpdating, close]);
 
   if (!show || !mod) return null;
-
-  const displayName = getModDisplayName(mod);
 
   const handleClose = () => {
     if (isUpdating) return;

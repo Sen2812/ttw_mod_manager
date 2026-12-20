@@ -1,4 +1,5 @@
 import type { UnitInfo, UnitMissile, UnitVanillaBaseline } from "@core/units/unit-catalogue";
+import type { WorkshopTitleLocale, WorkshopTitles } from "@core/mod-manager/mod-display";
 import type { TranslationCredentials, TranslationModelListResult, TranslationProvider } from "@core/translation/providers";
 import type {
   EncyclopediaRace,
@@ -352,7 +353,8 @@ declare global {
       setUnsavedChanges: (hasChanges: boolean) => Promise<{ ok: boolean }>;
       hasUnsavedChanges: () => Promise<boolean>;
       analyzeOverwrites: (opts?: { statsOnly?: boolean }) => Promise<OverwriteAnalysis>;
-      fetchWorkshopTitles: (workshopIds: string[]) => Promise<{ ok: boolean; applied: number; mods: Mod[] }>;
+      getCachedWorkshopTitles: () => Promise<Record<WorkshopTitleLocale, WorkshopTitles>>;
+      fetchWorkshopLocalizedTitles: (gameId: string, locale: WorkshopTitleLocale, workshopIds: string[]) => Promise<WorkshopTitles | null>;
       checkModUpdates: (force?: boolean) => Promise<{ mods: Mod[]; outdatedCount: number }>;
       forceUpdateMod: (modName: string) => Promise<{
         ok: boolean;

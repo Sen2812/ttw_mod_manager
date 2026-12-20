@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode, type RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 
 /** Fixed row height for both catalog and profile lists (py-2.5 + 40px thumb + tags line). */
@@ -18,7 +18,6 @@ interface VirtualModRowsProps<T> {
   virtualizer: Virtualizer<HTMLDivElement, Element>;
   items: T[];
   getItemKey: (item: T, index: number) => string;
-  onVisibleRangeChange?: (startIndex: number, endIndex: number) => void;
   renderItem: (item: T, index: number) => ReactNode;
 }
 
@@ -26,18 +25,9 @@ export function VirtualModRows<T>({
   virtualizer,
   items,
   getItemKey,
-  onVisibleRangeChange,
   renderItem,
 }: VirtualModRowsProps<T>) {
   const virtualItems = virtualizer.getVirtualItems();
-  const rangeStart = virtualItems[0]?.index;
-  const rangeEnd = virtualItems[virtualItems.length - 1]?.index;
-
-  useEffect(() => {
-    if (!onVisibleRangeChange || rangeStart === undefined || rangeEnd === undefined) return;
-    onVisibleRangeChange(rangeStart, rangeEnd);
-  }, [onVisibleRangeChange, rangeStart, rangeEnd]);
-
   if (items.length === 0) return null;
 
   const totalSize = virtualizer.getTotalSize();

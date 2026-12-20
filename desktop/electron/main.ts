@@ -43,6 +43,7 @@ import { detectOverwrites } from "../../core/src/compat/overwrite-detector";
 import { countOutdatedMods, isModOutdated } from "../../core/src/mod-manager/workshop-update-status";
 import { workshopFolderHasValidPack, workshopItemsNeedRescan } from "../../core/src/mod-manager/mod-discovery";
 import { resolveModWorkshopId } from "../../core/src/mod-manager/mod-display";
+import { WorkshopLocalizedTitles } from "../../core/src/mod-manager/workshop-localized-titles";
 import { ensureWorkshopPreviewImage } from "../../core/src/mod-manager/workshop-preview";
 import { setWorkshopRequiredIdsFetcher } from "../../core/src/mod-manager/workshop-required-fetcher";
 import { setWorkshopSubscriptionsFetcher } from "../../core/src/mod-manager/workshop-subscriptions-fetcher";
@@ -52,6 +53,7 @@ import {
   triggerWorkshopDownloadsViaSteam,
   unsubscribeWorkshopItemsViaSteam,
   fetchWorkshopSubscriptionTimesViaSteam,
+  fetchWorkshopTitlesViaSteam,
   getWorkshopItemStatusesViaSteam,
   isWorkshopDownloadInProgress,
   isSteamIpcErrorMessage,
@@ -78,6 +80,14 @@ let dataDir: string; // 数据持久化目录
 let initPromise: Promise<void> | null = null;
 let deferredWorkshopGeneration = 0;
 let appLog: (msg: string) => void = msg => console.log(msg);
+let localizedTitles: { dir: string; cache: WorkshopLocalizedTitles } | undefined;
+
+function getLocalizedTitleCache(): WorkshopLocalizedTitles {
+  if (!localizedTitles || localizedTitles.dir !== dataDir) {
+    localizedTitles = { dir: dataDir, cache: new WorkshopLocalizedTitles(dataDir, appLog) };
+  }
+  return localizedTitles.cache;
+}
 
 /** RPFM schemas ship next to the app: extraResources when packaged, core/resources in dev. */
 function resolveSchemaDir(): string {
@@ -1507,14 +1517,21 @@ function registerIpc() {
       outdatedCount: countOutdatedMods(mm.getMods()),
     };
   });
-  ipcMain.handle("fetch-workshop-titles", async (_e, workshopIds: string[]) => {
+  ipcMain.handle("get-cached-workshop-titles", () => {
+    const cache = getLocalizedTitleCache();
+    return { zh: cache.cachedTitles("zh"), en: cache.cachedTitles("en") };
+  });
+  ipcMain.handle("fetch-workshop-localized-titles", async (_e, gameId: unknown, locale: unknown, ids: unknown) => {
     await ensureInit();
-    if (!Array.isArray(workshopIds) || workshopIds.length === 0) {
-      return { ok: true, applied: 0, mods: mm.getMods() };
+    const appId = getCurrentSteamAppId();
+    if (gameId !== mm.config.currentGame || !appId || (locale !== "zh" && locale !== "en") || !Array.isArray(ids)) return {};
+    try {
+      return await getLocalizedTitleCache().lookup(locale, ids.filter((id): id is string => typeof id === "string"),
+        (missing) => fetchWorkshopTitlesViaSteam(appId, locale, missing));
+    } catch {
+      // Steam can be offline. Keep the existing names and let the renderer retry later.
+      return null;
     }
-    const applied = await mm.fetchWorkshopTitles(workshopIds);
-    if (applied > 0) notifyModsUpdated();
-    return { ok: true, applied, mods: mm.getMods() };
   });
   ipcMain.handle("unsubscribe-workshop-mod", async (_e, workshopId: string) => {
     await ensureInit();

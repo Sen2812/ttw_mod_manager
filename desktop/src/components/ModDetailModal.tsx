@@ -10,7 +10,8 @@ import type { Mod } from "../types";
 import ModRowTags from "./ModRowTags";
 import ConfirmDialog from "./ConfirmDialog";
 import { getModWorkshopTags } from "@core/mod-manager/category-utils";
-import { getModDisplayName, getModSourceType, isLocalMod, isUsableWorkshopTitle, resolveModWorkshopId } from "@core/mod-manager/mod-display";
+import { getModSourceType, isLocalMod, resolveModWorkshopId } from "@core/mod-manager/mod-display";
+import { useModDisplayName } from "../hooks/useWorkshopTitles";
 import { getModUpdateStatus } from "@core/mod-manager/workshop-update-status";
 import { formatAddedTime } from "../utils/format-added-time";
 const TranslationModal = lazy(() => import("./TranslationModal"));
@@ -45,15 +46,6 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
     && subscribedWorkshopIds.includes(workshopItemId);
 
   useEffect(() => {
-    const workshopId = resolveModWorkshopId(mod);
-    if (!workshopId || isUsableWorkshopTitle(mod.humanName, workshopId)) return;
-    if (!window.api?.fetchWorkshopTitles) return;
-    void window.api.fetchWorkshopTitles([workshopId]).then((result) => {
-      if (result?.mods) setMods(result.mods);
-    }).catch(console.error);
-  }, [mod.name, mod.workshopId, mod.humanName, setMods]);
-
-  useEffect(() => {
     if (unitsOpen || translationOpen || unsubscribeConfirmOpen || deleteConfirmOpen || unsubscribeBusy) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -64,7 +56,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
     return () => window.removeEventListener("keydown", onKey);
   }, [unitsOpen, translationOpen, unsubscribeConfirmOpen, deleteConfirmOpen, unsubscribeBusy, onClose]);
 
-  const displayName = getModDisplayName(mod);
+  const displayName = useModDisplayName(mod);
   const workshopUrl = workshopPageUrl(mod.workshopId);
 
   const handleCopy = async (text: string, type: string) => {

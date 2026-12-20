@@ -3,6 +3,7 @@ import * as fs from "fs";
 import { app } from "electron";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { STEAM_WORKSHOP_TITLE_LANGUAGES, type WorkshopTitleLocale, type WorkshopTitles } from "../../core/src/mod-manager/mod-display";
 
 const STEAM_SUB_TIMEOUT_MS = 120_000;
 const STEAM_DOWNLOAD_TIMEOUT_MS = 60_000;
@@ -251,6 +252,21 @@ export async function triggerWorkshopDownloadsViaSteam(
 export interface WorkshopUnsubscribeResult {
   ok: boolean;
   error?: string;
+}
+
+/** Fetch a batch of titles in the requested UI language through Steam's UGC query. */
+export async function fetchWorkshopTitlesViaSteam(
+  appId: number,
+  locale: WorkshopTitleLocale,
+  ids: string[],
+): Promise<WorkshopTitles> {
+  const { titles } = await runSteamSub<{ titles: WorkshopTitles }>(
+    appId,
+    "getWorkshopTitles",
+    `${STEAM_WORKSHOP_TITLE_LANGUAGES[locale]}:${ids.join(",")}`,
+    STEAM_PING_TIMEOUT_MS,
+  );
+  return titles;
 }
 
 /** Subscribed workshop id → timeAddedToUserList in ms, floored to the minute. */

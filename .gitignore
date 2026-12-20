@@ -42,6 +42,7 @@ Desktop.ini
 
 # Local mod-manager runtime data (never commit — user/cache/config)
 **/workshop-cache.json
+**/workshop-localized-titles.json
 **/workshop-cache-timestamp.json
 **/mod-manager-config.json
 presets-*.json

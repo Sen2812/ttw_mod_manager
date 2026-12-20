@@ -3,8 +3,9 @@ import { useStore } from "../store";
 import { useT } from "../i18n";
 import { X, Loader2, Package } from "lucide-react";
 import clsx from "clsx";
-import type { FileConflict, Mod, ModRelation } from "../types";
+import type { FileConflict, ModRelation } from "../types";
 import { getModDisplayName } from "@core/mod-manager/mod-display";
+import { useWorkshopTitles } from "../hooks/useWorkshopTitles";
 import { enabledModsSignature } from "../utils/enabled-mods-signature";
 
 const CATEGORY_COLORS: Record<FileConflict["category"], string> = {
@@ -19,13 +20,9 @@ function short(name: string): string {
   return name.replace(/\.pack$/i, "");
 }
 
-function modDisplayName(mods: Mod[], packName: string): string {
-  const mod = mods.find(m => m.name === packName);
-  return mod ? getModDisplayName(mod) : short(packName);
-}
-
 export default function CompatPanel() {
   const t = useT();
+  const workshopTitles = useWorkshopTitles();
   const showCompatPanel = useStore(s => s.showCompatPanel);
   const closeCompatPanel = useStore(s => s.closeCompatPanel);
   const focusMod = useStore(s => s.compatFocusMod);
@@ -38,7 +35,12 @@ export default function CompatPanel() {
 
   const [isLoading, setIsLoading] = useState(false);
 
-  const mod = useMemo(() => mods.find(m => m.name === focusMod), [mods, focusMod]);
+  const modsByName = useMemo(() => new Map(mods.map((mod) => [mod.name, mod])), [mods]);
+  const displayNameFor = (packName: string) => {
+    const mod = modsByName.get(packName);
+    return mod ? getModDisplayName(mod, workshopTitles) : short(packName);
+  };
+  const mod = focusMod ? modsByName.get(focusMod) : undefined;
 
   const handleClose = useCallback(() => closeCompatPanel(), [closeCompatPanel]);
 
@@ -84,7 +86,7 @@ export default function CompatPanel() {
 
   if (!showCompatPanel || !focusMod) return null;
 
-  const displayName = mod ? getModDisplayName(mod) : short(focusMod);
+  const displayName = displayNameFor(focusMod);
   const overwrites = stats?.overwrites ?? [];
   const overwrittenBy = stats?.overwrittenBy ?? [];
   const hasOverwrites = overwrites.length > 0 || winFiles.length > 0;
@@ -150,7 +152,7 @@ export default function CompatPanel() {
                   relations={overwrites}
                   files={winFiles}
                   focusMod={focusMod}
-                  mods={mods}
+                  displayNameFor={displayNameFor}
                 />
               )}
               {hasOverwrittenBy && (
@@ -161,7 +163,7 @@ export default function CompatPanel() {
                   relations={overwrittenBy}
                   files={lossFiles}
                   focusMod={focusMod}
-                  mods={mods}
+                  displayNameFor={displayNameFor}
                 />
               )}
             </>
@@ -179,7 +181,7 @@ function ConflictSection({
   relations,
   files,
   focusMod,
-  mods,
+  displayNameFor,
 }: {
   title: string;
   subtitle: string;
@@ -187,7 +189,7 @@ function ConflictSection({
   relations: ModRelation[];
   files: FileConflict[];
   focusMod: string;
-  mods: Mod[];
+  displayNameFor: (packName: string) => string;
 }) {
   const t = useT();
   return (
@@ -204,7 +206,7 @@ function ConflictSection({
           {relations.map(relation => (
             <li key={relation.modName} className="flex items-center gap-2 px-4 py-2">
               <span className="flex-1 min-w-0 text-sm text-morandi-text truncate" title={relation.modName}>
-                {modDisplayName(mods, relation.modName)}
+                {displayNameFor(relation.modName)}
               </span>
               <span className="text-xs text-morandi-text-muted shrink-0">
                 {t("compat.modRelationFiles", { count: relation.fileCount })}
@@ -221,7 +223,7 @@ function ConflictSection({
             conflict={conflict}
             accent={accent}
             focusMod={focusMod}
-            mods={mods}
+            displayNameFor={displayNameFor}
           />
         ))}
       </ul>
@@ -233,12 +235,12 @@ function FileRow({
   conflict,
   accent,
   focusMod,
-  mods,
+  displayNameFor,
 }: {
   conflict: FileConflict;
   accent: "win" | "lose";
   focusMod: string;
-  mods: Mod[];
+  displayNameFor: (packName: string) => string;
 }) {
   const t = useT();
   const relatedNames = accent === "win"
@@ -253,8 +255,8 @@ function FileRow({
       <code className="block text-xs text-morandi-text font-mono break-all mt-0.5">{conflict.fileName}</code>
       <p className="text-[11px] mt-1 text-morandi-text-secondary">
         {accent === "win"
-          ? t("compat.overridesMods", { mods: relatedNames.map(n => modDisplayName(mods, n)).join("、") })
-          : t("compat.overriddenByMod", { mod: modDisplayName(mods, conflict.winner) })}
+          ? t("compat.overridesMods", { mods: relatedNames.map(displayNameFor).join("、") })
+          : t("compat.overriddenByMod", { mod: displayNameFor(conflict.winner) })}
       </p>
     </li>
   );

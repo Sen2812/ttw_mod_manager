@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Languages, Loader2 } from "lucide-react";
 import { sortByAddedTime, sortByName } from "@core/mod-manager/mod-sorting";
+import { getModDisplayName } from "@core/mod-manager/mod-display";
+import { useWorkshopTitles } from "../hooks/useWorkshopTitles";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Mod } from "../types";
@@ -32,6 +34,7 @@ function ModCover({ mod }: { mod: Mod }) {
 
 export default function TranslationPage() {
   const t = useT();
+  const workshopTitles = useWorkshopTitles();
   const mods = useStore((s) => s.mods);
   const setMods = useStore((s) => s.setMods);
   const scanning = useStore((s) => s.isScanning);
@@ -76,10 +79,10 @@ export default function TranslationPage() {
   const availableTags = useMemo(() => collectModFilterTags(translatable), [translatable]);
   const filtersActive = hasActiveModFilters(filters);
   const matches = useMemo(() => {
-    const filtered = filterMods(translatable, filters, { tagLabel });
+    const filtered = filterMods(translatable, filters, { tagLabel, workshopTitles });
     const sorted = sortMode === "added" ? sortByAddedTime(filtered) : sortByName(filtered);
     return (sortDirection === "desc") === (sortMode === "added") ? sorted : sorted.reverse();
-  }, [translatable, filters, tagLabel, sortMode, sortDirection]);
+  }, [translatable, filters, tagLabel, workshopTitles, sortMode, sortDirection]);
   const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const activePage = Math.min(page, pageCount - 1);
 
@@ -172,20 +175,21 @@ export default function TranslationPage() {
           )}
           {matches.length ? (
             <div className="translation-mod-grid grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-3 sm:gap-4">
-              {matches.slice(activePage * PAGE_SIZE, (activePage + 1) * PAGE_SIZE).map((mod) => (
-                <button key={mod.path} type="button" onClick={() => setSelected(mod)}
-                  title={mod.humanName && mod.humanName !== mod.name ? `${mod.humanName} · ${mod.name}` : mod.name}
+              {matches.slice(activePage * PAGE_SIZE, (activePage + 1) * PAGE_SIZE).map((mod) => {
+                const name = getModDisplayName(mod, workshopTitles, mod.name);
+                return <button key={mod.path} type="button" onClick={() => setSelected(mod)}
+                  title={name !== mod.name ? `${name} · ${mod.name}` : mod.name}
                   className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-morandi-border bg-morandi-card text-left hover:border-morandi-accent hover:bg-morandi-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-morandi-accent">
                   <ModCover mod={mod} />
                   <span className="flex w-full flex-1 items-start gap-2 p-3">
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="line-clamp-2 break-words text-sm font-semibold leading-5 text-morandi-text">{mod.humanName || mod.name}</span>
-                      {mod.humanName && mod.humanName !== mod.name && <span className="mt-auto truncate font-mono text-xs text-morandi-text-muted">{mod.name}</span>}
+                      <span className="line-clamp-2 break-words text-sm font-semibold leading-5 text-morandi-text">{name}</span>
+                      {name !== mod.name && <span className="mt-auto truncate font-mono text-xs text-morandi-text-muted">{mod.name}</span>}
                     </span>
                     <ArrowUpRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-morandi-text-muted group-hover:text-morandi-accent group-focus-visible:text-morandi-accent" />
                   </span>
-                </button>
-              ))}
+                </button>;
+              })}
             </div>
           ) : (
             <div className="space-y-2 rounded-lg border border-morandi-border-light bg-morandi-card px-4 py-10 text-center text-sm text-morandi-text-muted">
@@ -203,7 +207,7 @@ export default function TranslationPage() {
       </div>
       {selected && (
         <Suspense fallback={<p role="status" className="mt-3 text-center text-sm text-morandi-text-muted">{t("translation.loading")}</p>}>
-          <TranslationModal mod={selected} onClose={() => setSelected(null)} backLabel={t("translation.backToGallery")} />
+          <TranslationModal mod={installed.find((mod) => mod.path === selected.path) ?? selected} onClose={() => setSelected(null)} backLabel={t("translation.backToGallery")} />
         </Suspense>
       )}
     </main>
