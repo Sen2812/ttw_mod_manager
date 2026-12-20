@@ -4,7 +4,7 @@ import { useState } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import { LanguageToggle } from "./LanguageToggle";
 import SteamStatusHint from "./SteamStatusHint";
-import { ChevronDown, Play, Loader2, Settings, Sparkles, Layers, BookOpen, Minus, Square, X } from "lucide-react";
+import { ChevronDown, Play, Loader2, Settings, Sparkles, Layers, BookOpen, Languages, Minus, Square, X } from "lucide-react";
 import clsx from "clsx";
 
 export default function TopBar() {
@@ -105,25 +105,25 @@ export default function TopBar() {
       <div className="flex items-center gap-2">
         <img src="./icon.png" alt="" draggable={false} className="app-mark" />
         <span className="brand-name">{t("topbar.title")}</span>
-        {currentGame === "wh3" && (
           <nav className="titlebar-no-drag app-nav flex items-center" aria-label={t("topbar.navLabel")}>
             {([
               ["mods", Layers, t("topbar.navMods")],
               ["encyclopedia", BookOpen, t("topbar.navEncyclopedia")],
-            ] as const).map(([view, Icon, label]) => (
+              ["translation", Languages, t("topbar.navTranslation")],
+            ] as const).filter(([view]) => view !== "encyclopedia" || currentGame === "wh3").map(([view, Icon, label]) => (
               <button
                 key={view}
+                type="button"
                 onClick={() => setActiveView(view)}
                 aria-current={activeView === view ? "page" : undefined}
                 title={label}
                 className="flex items-center gap-1.5"
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{label}</span>
               </button>
             ))}
           </nav>
-        )}
       </div>
       <div className="relative min-w-0">
         <button onClick={() => setShowGameMenu(!showGameMenu)}

@@ -5,8 +5,8 @@ import { enabledModsSignature } from "./utils/enabled-mods-signature";
 let overwriteRefreshInFlight: Promise<void> | null = null;
 let overwriteRefreshNeedsFull = false;
 
-/** Main area of the window: the mod list, or the unit encyclopedia (WH3 only). */
-export type AppView = "mods" | "encyclopedia";
+/** Main page selected from the title bar. */
+export type AppView = "mods" | "encyclopedia" | "translation";
 
 interface AppState {
   mods: Mod[]; presets: Preset[]; games: GameInfo[]; currentGame: string;
@@ -47,6 +47,8 @@ interface AppState {
   setIsScanning: (v: boolean) => void; setIsLaunching: (v: boolean) => void;
   setShowGameMenu: (v: boolean) => void; setShowNewPresetModal: (v: boolean) => void;
   setShowSettingsPage: (v: boolean) => void;
+  translationSettingsRevision: number;
+  notifyTranslationSettingsSaved: () => void;
   setShowFeaturesPage: (v: boolean) => void;
   /** 打开单个 mod 的覆盖详情弹窗 */
   openCompatPanel: (focusMod: string) => void;
@@ -90,7 +92,7 @@ export const useStore = create<AppState>((set, get) => ({
   setGames: (games) => set({ games }),
   setCurrentGame: (currentGame) => set((state) => ({
     currentGame,
-    activeView: currentGame === "wh3" ? state.activeView : "mods",
+    activeView: currentGame !== "wh3" && state.activeView === "encyclopedia" ? "mods" : state.activeView,
   })),
   setFolderPaths: (folderPaths) => set({ folderPaths }),
   setActivePresetName: (activePresetName) => {
@@ -101,6 +103,8 @@ export const useStore = create<AppState>((set, get) => ({
   setShowGameMenu: (showGameMenu) => set({ showGameMenu }),
   setShowNewPresetModal: (showNewPresetModal) => set({ showNewPresetModal }),
   setShowSettingsPage: (showSettingsPage) => set({ showSettingsPage }),
+  translationSettingsRevision: 0,
+  notifyTranslationSettingsSaved: () => set((state) => ({ translationSettingsRevision: state.translationSettingsRevision + 1 })),
   setShowFeaturesPage: (showFeaturesPage) => set({ showFeaturesPage }),
   openCompatPanel: (focusMod) => set({ showCompatPanel: true, compatFocusMod: focusMod }),
   closeCompatPanel: () => set({

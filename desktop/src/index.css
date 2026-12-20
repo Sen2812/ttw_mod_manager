@@ -311,6 +311,9 @@
 .input-morandi, .select-morandi { background: var(--canvas); border-color: var(--line); }
 .input-morandi:focus, .select-morandi:focus { border-color: var(--accent); box-shadow: var(--ring); }
 .input-morandi::-webkit-search-cancel-button { cursor: pointer; }
+.translation-progress { appearance: none; overflow: hidden; border-radius: 9999px; }
+.translation-progress::-webkit-progress-bar { background: rgb(var(--color-border-light)); }
+.translation-progress::-webkit-progress-value { background: rgb(var(--color-accent)); border-radius: inherit; }
 .modal-panel, .confirm-panel { border-color: var(--line); box-shadow: theme('boxShadow.morandi-lg'); }
 .modal-footer, .panel-footer { background: var(--sunken); }
 .modal-header { padding: 16px 22px; }
@@ -559,7 +562,7 @@
   margin-bottom: 4px;
   stroke-width: 1.6;
 }
-.mod-panel .filter-popover { max-height: min(330px, calc(100vh / var(--ui-scale, 1) - 212px)); overflow-y: auto; overscroll-behavior: contain; }
+:is(.mod-panel, .translation-gallery) .filter-popover { max-height: min(330px, calc(100vh / var(--ui-scale, 1) - 212px)); overflow-y: auto; overscroll-behavior: contain; }
 
 /* Keep both virtual lists at 76px. The name shares no width with conflict badges. */
 .list-row-catalog, .list-row-profile { padding: 6px 12px; align-items: center; gap: 8px; }
@@ -649,6 +652,8 @@ html[data-ui-font="wenkai"] .mod-tags > span { font-size: 13px; }
 }
 @container window (max-width: 900px) {
   .brand-name { display: none; }
+  .app-nav button { padding-inline: 7px; }
+  .app-nav button > svg { display: none; }
   .app-tools .status-pill span + span { display: none; }
   .profile-sidebar.w-56 { width: 154px; }
   .profile-sidebar > :first-child:has(.field-label) { padding-inline: 9px; }
@@ -661,8 +666,6 @@ html[data-ui-font="wenkai"] .mod-tags > span { font-size: 13px; }
 }
 @container window (max-width: 760px) {
   .wh-enc-header .race-crest { display: none; }
-  .app-nav button { padding-inline: 7px; }
-  .app-nav button > svg { display: none; }
   .app-tools .launch-btn { padding-inline: 10px; }
   .app-bar .game-picker { padding-inline: 6px; font-size: 14px; letter-spacing: normal; }
   .app-mark { width: 32px; height: 32px; }

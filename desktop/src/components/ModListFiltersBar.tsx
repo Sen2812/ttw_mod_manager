@@ -9,6 +9,7 @@ export type CatalogSortMode = "name" | "added";
 export type CatalogSortDirection = "asc" | "desc";
 
 interface ModListFiltersBarProps {
+  className?: string;
   filters: ModListFilterState;
   onChange: (next: ModListFilterState) => void;
   availableTags: string[];
@@ -22,6 +23,7 @@ interface ModListFiltersBarProps {
 type OpenMenu = "sort" | "filter" | null;
 
 export default function ModListFiltersBar({
+  className = "mt-2",
   filters,
   onChange,
   availableTags,
@@ -74,7 +76,7 @@ export default function ModListFiltersBar({
     : t("modlist.sourceLocal");
 
   return (
-    <div ref={rootRef} className="mt-2">
+    <div ref={rootRef} className={className}>
       <div className="flex items-center gap-1.5">
         <div className="relative flex-1 min-w-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-morandi-text-muted pointer-events-none" />

@@ -1,7 +1,8 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, safeStorage } from "electron";
 import { exec, execSync, spawn } from "child_process";
 import * as path from "path";
 import * as fs from "fs";
+import { createHash } from "crypto";
 
 import {
   ModManager,
@@ -31,6 +32,13 @@ import {
   resolveBuiltinFeaturesResourcesRoot,
 } from "../../core/src/launcher/builtin-features";
 import { readPackIndex } from "../../core/src/pack-file/pack-index-reader";
+import { PackFile, encodeLoc, parseLoc, writePfh5Pack, type LocEntry } from "../../core/src";
+import {
+  findTranslationReferences, translateLocEntries, BUILTIN_TRANSLATION_PROMPT, DEFAULT_TRANSLATION_PROVIDER,
+  TRANSLATION_PROVIDERS, listTranslationModels, resolveTranslationBaseUrl,
+  type TranslationReference, type TranslationCredentials, type TranslationModelListResult,
+} from "../../core/src/translation";
+import { matchingEncryptedKey, resolveTranslationApiKey } from "./translation-credentials";
 import { detectOverwrites } from "../../core/src/compat/overwrite-detector";
 import { countOutdatedMods, isModOutdated } from "../../core/src/mod-manager/workshop-update-status";
 import { workshopFolderHasValidPack, workshopItemsNeedRescan } from "../../core/src/mod-manager/mod-discovery";
@@ -52,6 +60,8 @@ import {
 import { getSteamClientStatus } from "./steam-status";
 import { isSteamIpcUnavailableError } from "../../core/src/mod-manager/steam-ipc-error";
 import { ENCYCLOPEDIA_SCOPE, UnitPreviewService, modScope } from "./unit-preview";
+import { LocalizationCatalogService } from "./localization-catalog-service";
+import { isLocalizationEntry } from "../../core/src/translation/localization-catalog";
 import {
   setupAppUpdater,
   getAppUpdateState,
@@ -77,11 +87,12 @@ function resolveSchemaDir(): string {
 }
 
 /** Worker threads cannot load from inside app.asar, so the packaged worker is unpacked. */
-function resolveUnitsWorkerPath(): string {
-  const unpacked = path.join(process.resourcesPath, "app.asar.unpacked", "dist-electron", "units-worker.mjs");
-  return app.isPackaged && fs.existsSync(unpacked) ? unpacked : path.join(__dirname, "units-worker.mjs");
+function resolveWorkerPath(name: string): string {
+  const unpacked = path.join(process.resourcesPath, "app.asar.unpacked", "dist-electron", name);
+  return app.isPackaged && fs.existsSync(unpacked) ? unpacked : path.join(__dirname, name);
 }
 
+const localizationCatalog = new LocalizationCatalogService(() => resolveWorkerPath("localization-catalog-worker.mjs"));
 const unitPreview = new UnitPreviewService({
   gameId: () => mm?.config?.currentGame,
   dataFolder: () => {
@@ -90,7 +101,7 @@ const unitPreview = new UnitPreviewService({
   },
   mods: () => mm?.getMods() ?? [],
   schemaDir: resolveSchemaDir,
-  workerPath: resolveUnitsWorkerPath,
+  workerPath: () => resolveWorkerPath("units-worker.mjs"),
   log: (message) => appLog(message),
 });
 let hasUnsavedChanges = false; // 追踪未保存的更改
@@ -108,6 +119,7 @@ for (const game of BUILTIN_GAMES) gameRegistry.register(game);
 // ─── 数据目录管理 ────────────────────────────────────────────────────────────
 
 const SETTINGS_FILE = "settings.json";
+const TRANSLATION_SETTINGS_FILE = "translation-settings.json";
 
 function getSettingsPath(): string { return path.join(app.getPath("userData"), SETTINGS_FILE); }
 
@@ -117,6 +129,88 @@ function loadSettings(): { dataDir?: string } {
 
 function saveSettings(s: any): void {
   try { fs.writeFileSync(getSettingsPath(), JSON.stringify(s, null, 2), "utf8"); } catch {}
+}
+
+function translationSettingsPath(): string { return path.join(app.getPath("userData"), TRANSLATION_SETTINGS_FILE); }
+type SavedTranslationSettings = {
+  provider: TranslationCredentials["provider"];
+  baseUrl: string;
+  model: string;
+  prompt: string;
+  prompts?: Array<{ name: string; prompt: string }>;
+  indexedLocale?: string;
+  encryptedKey?: string;
+  concurrency?: number;
+};
+
+function readTranslationSettings(): SavedTranslationSettings {
+  const provider = TRANSLATION_PROVIDERS.find((item) => item.id === DEFAULT_TRANSLATION_PROVIDER)!;
+  const defaults = { provider: provider.id, baseUrl: provider.baseUrl, model: "", prompt: BUILTIN_TRANSLATION_PROMPT, concurrency: 3 };
+  try {
+    const saved = JSON.parse(fs.readFileSync(translationSettingsPath(), "utf8")) as Partial<SavedTranslationSettings>;
+    const savedProvider = TRANSLATION_PROVIDERS.find((item) => item.id === saved?.provider);
+    if (!savedProvider) return { ...defaults, prompt: saved?.prompt ?? defaults.prompt, prompts: saved?.prompts, indexedLocale: saved?.indexedLocale, concurrency: saved?.concurrency ?? 3 };
+    return { ...defaults, baseUrl: savedProvider.baseUrl, ...saved };
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return defaults;
+    throw error;
+  }
+}
+function decryptTranslationKey(encryptedKey: string): string {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure credential storage is unavailable");
+  return safeStorage.decryptString(Buffer.from(encryptedKey, "base64"));
+}
+function translationKeyStatus(encryptedKey?: string): { hasApiKey: boolean; keyUnavailable: boolean } {
+  let hasApiKey = false;
+  if (encryptedKey) {
+    try { hasApiKey = !!decryptTranslationKey(encryptedKey).trim(); }
+    catch { /* The user needs to replace a credential that cannot be read. */ }
+  }
+  return { hasApiKey, keyUnavailable: !!encryptedKey && !hasApiKey };
+}
+function writeTranslationSettings(settings: SavedTranslationSettings): void {
+  const file = translationSettingsPath();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2), "utf8");
+}
+function getVanillaLocalePacks(): Array<{ id: string; label: string; paths: string[] }> {
+  const dataFolder = mm?.folderPaths?.dataFolder ?? (mm?.folderPaths?.gamePath ? path.join(mm.folderPaths.gamePath, "data") : "");
+  if (!dataFolder || !fs.existsSync(dataFolder)) return [];
+  const locales = new Map<string, string[]>();
+  for (const file of fs.readdirSync(dataFolder)) {
+    const match = /^local_([^.]*)\.pack$/i.exec(file);
+    if (!match) continue;
+    const id = match[1].toLowerCase();
+    const paths = locales.get(id) ?? [];
+    paths.push(path.join(dataFolder, file));
+    locales.set(id, paths);
+  }
+  return [...locales].map(([id, paths]) => ({ id, label: localeDisplayName(id), paths }));
+}
+function localeDisplayName(id: string): string {
+  const labels: Record<string, string> = { en: "English", en_us: "English (US)", zh: "简体中文", zh_cn: "简体中文", zh_tw: "繁體中文", fr: "Français", de: "Deutsch", es: "Español", it: "Italiano", pl: "Polski", ru: "Русский", ko: "한국어", tr: "Türkçe", br: "Português (Brasil)" };
+  return labels[id] ?? id.replace(/[_-]/g, "-");
+}
+function translationIndexPath(localeId: string): string {
+  return path.join(app.getPath("userData"), `translation-index-${localeId.replace(/[^a-z0-9_-]/gi, "_")}.json`);
+}
+function translationWorkspaceManifestPath(): string { return path.join(app.getPath("userData"), "translation-workspaces.json"); }
+type TranslationWorkspaceFile = { path: string; entries: Array<LocEntry & { languagePair?: string }> };
+type TranslationWorkspace = { sourcePath: string; outputPath: string; sourceLanguage?: string; targetLanguage: string; files?: TranslationWorkspaceFile[]; consistencyExclusions?: string[] };
+function readTranslationWorkspaces(): TranslationWorkspace[] {
+  try { return JSON.parse(fs.readFileSync(translationWorkspaceManifestPath(), "utf8")); } catch { return []; }
+}
+function readTranslationIndex(localeId: string): TranslationReference[] {
+  try { return JSON.parse(fs.readFileSync(translationIndexPath(localeId), "utf8")); } catch { return []; }
+}
+function decodePackLocs(packPath: string): Array<{ path: string; entries: LocEntry[] }> {
+  const pack = PackFile.open(packPath);
+  try {
+    return pack.entries.filter((entry) => isLocalizationEntry(entry.name)).map((entry) => ({
+      path: entry.name.replace(/\\/g, "/"), entries: parseLoc(pack.read(entry)),
+    }));
+  } finally { pack.close(); }
 }
 
 function ensureDataDir(dir: string): void { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); }
@@ -1005,6 +1099,134 @@ function registerIpc() {
   ipcMain.handle("bootstrap", async () => {
     await ensureInit();
     return buildBootstrapPayload();
+  });
+
+  ipcMain.handle("get-translation-settings", () => {
+    const saved = readTranslationSettings();
+    return { provider: saved.provider, baseUrl: saved.baseUrl, model: saved.model, prompt: saved.prompt, prompts: saved.prompts ?? [], indexedLocale: saved.indexedLocale, concurrency: saved.concurrency ?? 3, ...translationKeyStatus(saved.encryptedKey) };
+  });
+  ipcMain.handle("list-translation-models", async (_e, input: TranslationCredentials): Promise<TranslationModelListResult> => {
+    try { resolveTranslationBaseUrl(input); }
+    catch { return { ok: false, error: "invalid-connection" }; }
+    let apiKey: string;
+    try { apiKey = resolveTranslationApiKey(input, readTranslationSettings(), decryptTranslationKey); }
+    catch { return { ok: false, error: "missing-key" }; }
+    try { return await listTranslationModels({ ...input, apiKey }); }
+    catch { return { ok: false, error: "request-failed" }; }
+  });
+  ipcMain.handle("save-translation-settings", (_e, input: TranslationCredentials & Pick<SavedTranslationSettings, "model" | "prompt" | "prompts" | "concurrency">) => {
+    try {
+      const previous = readTranslationSettings();
+      const baseUrl = resolveTranslationBaseUrl(input);
+      const encryptedKey = input.apiKey?.trim()
+        ? (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(input.apiKey.trim()).toString("base64") : (() => { throw new Error("Secure credential storage is unavailable"); })())
+        : matchingEncryptedKey(input, previous);
+      writeTranslationSettings({ ...previous, provider: input.provider, baseUrl, model: input.model.trim(), prompt: input.prompt, prompts: input.prompts ?? previous.prompts ?? [], concurrency: Math.max(1, Math.min(8, Math.round(input.concurrency ?? previous.concurrency ?? 3))), encryptedKey });
+      return { ok: true, baseUrl, ...translationKeyStatus(encryptedKey) };
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+  });
+  ipcMain.handle("get-translation-locales", async () => {
+    await ensureInit();
+    const settings = readTranslationSettings();
+    return {
+      locales: getVanillaLocalePacks().map(({ id, label, paths }) => ({ id, label, packCount: paths.length, indexedCount: readTranslationIndex(id).length || undefined })),
+      indexedLocale: settings.indexedLocale,
+      indexedCount: settings.indexedLocale ? readTranslationIndex(settings.indexedLocale).length : 0,
+    };
+  });
+  ipcMain.handle("refresh-translation-index", async (_e, localeId: string) => {
+    try {
+      await ensureInit();
+      const locale = getVanillaLocalePacks().find((item) => item.id === localeId);
+      if (!locale) throw new Error("The selected vanilla localization pack is unavailable");
+      const byKeyAndPath = new Map<string, TranslationReference>();
+      for (const packPath of locale.paths) for (const file of decodePackLocs(packPath)) {
+        for (const entry of file.entries) byKeyAndPath.set(`${file.path.toLowerCase()}\0${entry.key}`, {
+          key: entry.key,
+          text: entry.text,
+          sourceText: /^en(?:_|$)/i.test(localeId) ? entry.text : undefined,
+          locPath: file.path,
+        });
+      }
+      const index = [...byKeyAndPath.values()];
+      fs.writeFileSync(translationIndexPath(localeId), JSON.stringify(index), "utf8");
+      const saved = readTranslationSettings();
+      writeTranslationSettings({ ...saved, indexedLocale: localeId });
+      return { ok: true, indexedCount: index.length };
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+  });
+  ipcMain.handle("get-translatable-mods", async () => {
+    await ensureInit();
+    const paths = mm.getMods().filter((mod) => mod.path && !mod.isDeleted && !mod.pendingDownload).map((mod) => mod.path);
+    return localizationCatalog.scan(paths);
+  });
+  ipcMain.handle("open-translation-workspace", (_e, modPath: string) => {
+    try {
+      const manifest = readTranslationWorkspaces();
+      const requestedPath = path.resolve(modPath).toLowerCase();
+      const workspace = [...manifest].reverse().find((item) => path.resolve(item.outputPath).toLowerCase() === requestedPath)
+        ?? [...manifest].reverse().find((item) => path.resolve(item.sourcePath).toLowerCase() === requestedPath);
+      const sourcePath = workspace?.sourcePath ?? modPath;
+      const files = decodePackLocs(sourcePath).map((file) => ({ path: file.path, entries: file.entries }));
+      const translatedFiles = workspace?.files ?? (workspace ? decodePackLocs(workspace.outputPath).map((file) => ({ path: file.path, entries: file.entries })) : []);
+      return { ok: true, sourcePath, outputPath: workspace?.outputPath, sourceLanguage: workspace?.sourceLanguage, targetLanguage: workspace?.targetLanguage, files, translatedFiles, consistencyExclusions: workspace?.consistencyExclusions };
+    }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+  });
+  ipcMain.handle("translate-mod-entry", async (_e, input: { modPath: string; locPath: string; key: string; rowIndex?: number; sourceLanguage: string; targetLanguage: string; draft?: string }) => {
+    try {
+      const settings = readTranslationSettings();
+      const apiKey = settings.encryptedKey ? decryptTranslationKey(settings.encryptedKey) : "";
+      const modLoc = decodePackLocs(input.modPath).find((file) => file.path === input.locPath);
+      if (!modLoc) throw new Error("Selected localization file was not found in the mod pack");
+      const entry = input.rowIndex === undefined ? modLoc.entries.find((candidate) => candidate.key === input.key) : modLoc.entries[input.rowIndex];
+      if (!entry || entry.key !== input.key) throw new Error("Selected localization key was not found");
+      const localeId = settings.indexedLocale;
+      const index = localeId ? readTranslationIndex(localeId) : [];
+      const indexedLanguage = (localeId ?? "").toLowerCase().split(/[_-]/)[0];
+      const sourceLanguage = input.sourceLanguage.trim().toLowerCase();
+      const sourceCode = ({ english: "en", french: "fr", german: "de", spanish: "es", italian: "it", polish: "pl", russian: "ru", korean: "ko", turkish: "tr", chinese: "zh" } as Record<string, string>)[sourceLanguage] ?? sourceLanguage;
+      const sameLanguage = !!localeId && indexedLanguage === sourceCode;
+      const references = findTranslationReferences(entry, index, { sourceAndIndexLanguageMatch: sameLanguage, locPath: input.locPath })
+        .map((candidate) => ({ ...candidate, sourceKey: entry.key }));
+      const translated = await translateLocEntries([entry], references, {
+        provider: settings.provider, apiKey, baseUrl: settings.baseUrl, model: settings.model,
+        prompt: settings.prompt, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, draft: input.draft,
+      });
+      if (!translated.translatedCount) throw new Error("The model did not return a translation for this entry");
+      return { ok: true, entry: translated.entries[0], references: references.map(({ key, text }) => ({ key, text })) };
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+  });
+  ipcMain.handle("save-translation-workspace", async (_e, input: Omit<TranslationWorkspace, "outputPath" | "files"> & { outputPath?: string; files: TranslationWorkspaceFile[] }) => {
+    try {
+      const dataFolder = mm?.folderPaths?.dataFolder ?? (mm?.folderPaths?.gamePath ? path.join(mm.folderPaths.gamePath, "data") : "");
+      if (!dataFolder) throw new Error("Game data folder is unavailable");
+      const sourcePath = path.resolve(input.sourcePath);
+      const safeLanguage = input.targetLanguage.replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 32) || "translation";
+      const sourceId = createHash("sha1").update(sourcePath.toLowerCase()).digest("hex").slice(0, 8);
+      const outputPath = input.outputPath ?? path.join(dataFolder, `${path.basename(sourcePath, path.extname(sourcePath))}_${safeLanguage}_${sourceId}_translation.pack`);
+      const sourceFiles = decodePackLocs(sourcePath);
+      const editedByPath = new Map(input.files.map((file) => [file.path.replace(/\\/g, "/"), file.entries]));
+      const outputFiles = sourceFiles.map((file) => {
+        const editedEntries = editedByPath.get(file.path);
+        if (!editedEntries) return { name: file.path, data: encodeLoc(file.entries) };
+        const editedByKey = new Map(editedEntries.map((entry) => [entry.key, entry]));
+        return { name: file.path, data: encodeLoc(file.entries.map((entry, index) => {
+          const editedText = editedEntries[index]?.key === entry.key ? editedEntries[index].text : editedByKey.get(entry.key)?.text;
+          return { ...entry, text: editedText?.trim() ? editedText : entry.text };
+        })) };
+      });
+      const isNewOutput = !fs.existsSync(outputPath);
+      writePfh5Pack(outputPath, outputFiles);
+      const workspaces = readTranslationWorkspaces().filter((item) => path.resolve(item.outputPath).toLowerCase() !== path.resolve(outputPath).toLowerCase());
+      workspaces.push({ sourcePath, outputPath, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage, files: input.files, consistencyExclusions: input.consistencyExclusions });
+      fs.writeFileSync(translationWorkspaceManifestPath(), JSON.stringify(workspaces, null, 2), "utf8");
+      if (isNewOutput) {
+        await mm.scanMods({ deferNetwork: true, preserveProfileState: true });
+        notifyModsUpdated();
+      }
+      return { ok: true, outputPath };
+    } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
   });
 
   ipcMain.handle("get-steam-status", async () => {

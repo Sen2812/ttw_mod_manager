@@ -43,6 +43,7 @@ export * from "./pack-file";
 // ─── DB tables (RPFM schema + table codec) ────────────────────────────────────
 export * from "./db";
 export * from "./units";
+export * from "./translation";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 export * from "./config";

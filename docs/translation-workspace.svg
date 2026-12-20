@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="790" viewBox="0 0 1080 790" role="img" aria-labelledby="title desc">
+  <title id="title">翻译工作台功能结构</title>
+  <desc id="desc">左侧说明游戏原版本地化如何建索引并作为 AI 术语参考。右侧说明 Mod 词条如何检查已有译文、调用 AI、处理冲突，并保存成译文 Mod。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#5e6d81"/>
+    </marker>
+    <marker id="reference-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1b7167"/>
+    </marker>
+    <style>
+      text { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #19273a; }
+      .heading { font-size: 29px; font-weight: 700; }
+      .lane { font-size: 16px; font-weight: 700; }
+      .label { font-size: 16px; font-weight: 700; }
+      .note { font-size: 13px; fill: #455772; }
+      .vanilla { fill: #146157; }
+      .link { fill: none; stroke: #5e6d81; stroke-width: 2; marker-end: url(#arrow); }
+      .reference { fill: none; stroke: #1b7167; stroke-width: 2; stroke-dasharray: 5 4; marker-end: url(#reference-arrow); }
+      .box { fill: #ffffff; stroke: #c1cddd; }
+    </style>
+  </defs>
+  <rect width="1080" height="790" rx="20" fill="#f7f9fc"/>
+  <text x="36" y="50" class="heading">翻译工作台功能结构</text>
+  <text x="36" y="77" class="note">原版索引向 AI 提供术语参考，当前 Mod 的草稿用于保持译文一致。</text>
+  <rect x="36" y="106" width="315" height="641" rx="14" fill="#eaf4f1" stroke="#cddfd9"/>
+  <rect x="375" y="106" width="669" height="641" rx="14" fill="#ecf1f8" stroke="#d3ddeb"/>
+  <text x="58" y="139" class="lane vanilla">原版本地化参考</text>
+  <text x="397" y="139" class="lane">Mod 文本与译文</text>
+
+  <g aria-label="原版索引">
+    <path class="link" d="M 193 226 V 252"/>
+    <path class="link" d="M 193 324 V 356"/>
+    <path class="link" d="M 193 438 V 465"/>
+    <rect class="box" x="58" y="157" width="271" height="69" rx="8"/>
+    <text x="74" y="184" class="label">设置 · 刷新一种语言</text>
+    <text x="74" y="206" class="note">自动从游戏 data 目录发现原版包</text>
+    <rect class="box" x="58" y="252" width="271" height="72" rx="8"/>
+    <text x="74" y="281" class="label">读取 local_*.pack 里的 .loc</text>
+    <text x="74" y="303" class="note">按文件路径与词条键去重</text>
+    <rect class="box" x="58" y="356" width="271" height="82" rx="8"/>
+    <text x="74" y="387" class="label">保存本地 JSON 索引</text>
+    <text x="74" y="410" class="note">AI 读取当前选中的一种语言</text>
+    <rect x="58" y="465" width="271" height="101" rx="8" fill="#fff" stroke="#77a99d"/>
+    <text x="74" y="492" class="label vanilla">收到 AI 请求后检索</text>
+    <text x="74" y="515" class="note">先查相同键，再按相似度评分</text>
+    <text x="74" y="538" class="note">最多附带 3 条，无匹配也可翻译</text>
+  </g>
+
+  <g aria-label="翻译队列与保存">
+    <path class="link" d="M 709 226 V 252"/>
+    <path class="link" d="M 552 324 V 356"/>
+    <path class="link" d="M 867 324 V 356"/>
+    <path class="link" d="M 466 438 V 465"/>
+    <path class="link" d="M 640 438 V 465"/>
+    <path class="link" d="M 553 565 V 604"/>
+    <path class="link" d="M 867 438 V 604"/>
+    <path class="link" d="M 709 665 V 688"/>
+    <path class="reference" d="M 329 515 H 397"/>
+    <rect class="box" x="397" y="157" width="625" height="69" rx="8"/>
+    <text x="414" y="184" class="label">打开 Mod 或已生成的译文 Mod</text>
+    <text x="414" y="206" class="note">加载全部 .loc、已有草稿、语言组合和排除项</text>
+    <rect class="box" x="397" y="252" width="625" height="72" rx="8"/>
+    <text x="414" y="280" class="label">工作台 · 左侧原文，右侧译文</text>
+    <text x="414" y="303" class="note">搜索与分页只改变显示范围，分组覆盖整个 Mod</text>
+    <rect class="box" x="397" y="356" width="312" height="82" rx="8"/>
+    <text x="414" y="383" class="label">单条 / 批量翻译</text>
+    <text x="414" y="405" class="note">按原文、用途和语言组合查已有译文</text>
+    <text x="414" y="424" class="note">有多个译文时，跳过并标记冲突</text>
+    <rect class="box" x="729" y="356" width="293" height="82" rx="8"/>
+    <text x="746" y="383" class="label">手工编辑 / 一致性检查</text>
+    <text x="746" y="405" class="note">查看候选译文与出现位置</text>
+    <text x="746" y="424" class="note">选择、修改或排除后确认统一</text>
+    <rect x="397" y="465" width="152" height="100" rx="8" fill="#fff" stroke="#77a99d"/>
+    <text x="409" y="491" class="label vanilla">整组无译文</text>
+    <text x="409" y="514" class="note">共用一次 AI 请求</text>
+    <text x="409" y="535" class="note">附上原文和参考</text>
+    <text x="409" y="553" class="note" style="font-size:12px">DeepSeek / OpenAI 兼容</text>
+    <rect class="box" x="562" y="465" width="147" height="100" rx="8"/>
+    <text x="574" y="491" class="label">组内唯一译文</text>
+    <text x="574" y="514" class="note">直接填入空白项</text>
+    <text x="574" y="535" class="note">无需请求模型</text>
+    <path class="link" d="M 469 565 V 583 H 553"/>
+    <path class="link" d="M 635 565 V 583 H 553"/>
+    <rect class="box" x="397" y="604" width="625" height="61" rx="8"/>
+    <text x="414" y="629" class="label">更新草稿 · 保留每条 .loc 的原始键</text>
+    <text x="414" y="651" class="note">单条 AI 润色也使用原版参考，只更新选中的草稿</text>
+    <rect x="397" y="688" width="625" height="43" rx="8" fill="#223955"/>
+    <text x="414" y="715" class="label" style="fill:#fff">自动保存译文 .pack 和工作区清单，下次打开可继续编辑</text>
+  </g>
+  <path d="M 58 767 H 87" class="reference"/>
+  <text x="96" y="772" class="note">虚线表示参考文本随请求发送，供模型参考术语</text>
+</svg>

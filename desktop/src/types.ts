@@ -1,4 +1,5 @@
-import type { UnitInfo, UnitMissile } from "@core/units/unit-catalogue";
+import type { UnitInfo, UnitMissile, UnitVanillaBaseline } from "@core/units/unit-catalogue";
+import type { TranslationCredentials, TranslationModelListResult, TranslationProvider } from "@core/translation/providers";
 import type {
   EncyclopediaRace,
   EncyclopediaSkinArt,
@@ -12,6 +13,7 @@ import type {
 export type {
   UnitInfo,
   UnitMissile,
+  UnitVanillaBaseline,
   EncyclopediaRace,
   EncyclopediaSkinArt,
   EncyclopediaStatScale,
@@ -146,6 +148,31 @@ export interface AppUpdateState {
   error?: string;
   portable: boolean;
   packaged: boolean;
+}
+
+export interface TranslationSettings {
+  provider: TranslationProvider;
+  apiKey?: string;
+  baseUrl: string;
+  model: string;
+  prompt: string;
+  hasApiKey?: boolean;
+  keyUnavailable?: boolean;
+  prompts?: Array<{ name: string; prompt: string }>;
+  indexedLocale?: string;
+  concurrency: number;
+}
+
+export interface TranslationLocaleOption {
+  id: string;
+  label: string;
+  packCount: number;
+  indexedCount?: number;
+}
+
+export interface TranslationLocFile {
+  path: string;
+  entries: Array<{ key: string; text: string; tooltip: boolean; languagePair?: string }>;
 }
 
 // ─── 覆盖/冲突分析 ──
@@ -354,6 +381,17 @@ declare global {
       // External links / folders
       openUrl: (url: string) => Promise<{ ok: boolean; error?: string }>;
       openFolder: (targetPath: string) => Promise<{ ok: boolean; error?: string }>;
+      getTranslationSettings: () => Promise<TranslationSettings>;
+      listTranslationModels: (connection: TranslationCredentials) => Promise<TranslationModelListResult>;
+      saveTranslationSettings: (settings: TranslationSettings) => Promise<
+        { ok: true; hasApiKey: boolean; keyUnavailable?: boolean; baseUrl: string } | { ok: false; error?: string }
+      >;
+      getTranslationLocales: () => Promise<{ locales: TranslationLocaleOption[]; indexedLocale?: string; indexedCount?: number }>;
+      refreshTranslationIndex: (localeId: string) => Promise<{ ok: boolean; error?: string; indexedCount?: number }>;
+      getTranslatableMods: () => Promise<{ paths: string[]; unreadable: number }>;
+      openTranslationWorkspace: (modPath: string) => Promise<{ ok: boolean; sourcePath?: string; outputPath?: string; sourceLanguage?: string; targetLanguage?: string; files?: TranslationLocFile[]; translatedFiles?: TranslationLocFile[]; consistencyExclusions?: string[]; error?: string }>;
+      saveTranslationWorkspace: (input: { sourcePath: string; outputPath?: string; sourceLanguage: string; targetLanguage: string; files: TranslationLocFile[]; consistencyExclusions: string[] }) => Promise<{ ok: boolean; outputPath?: string; error?: string }>;
+      translateModEntry: (input: { modPath: string; locPath: string; key: string; rowIndex?: number; sourceLanguage: string; targetLanguage: string; draft?: string }) => Promise<{ ok: boolean; error?: string; entry?: TranslationLocFile["entries"][number]; references?: Array<{ key: string; text: string }> }>;
       // Mod unit preview (Warhammer III)
       getModUnits: (modName: string, language: string) => Promise<ModUnitsResult>;
       getUnitEncyclopedia: (language: string, force?: boolean) => Promise<EncyclopediaResult>;

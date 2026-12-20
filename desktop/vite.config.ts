@@ -54,6 +54,14 @@ export default defineConfig({
           build: { ...electronBuild, lib: { entry: "electron/units-worker.ts", fileName: () => "units-worker.mjs" } },
         },
       },
+      {
+        entry: "electron/localization-catalog-worker.ts",
+        onstart() {},
+        vite: {
+          plugins: [esmShim()],
+          build: { ...electronBuild, lib: { entry: "electron/localization-catalog-worker.ts", fileName: () => "localization-catalog-worker.mjs" } },
+        },
+      },
     ]),
     renderer(),
   ],

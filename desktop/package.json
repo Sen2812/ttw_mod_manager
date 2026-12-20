@@ -73,6 +73,7 @@
       "steamworks/**/*",
       "dist-electron/steam-sub.cjs",
       "dist-electron/units-worker.mjs",
+      "dist-electron/localization-catalog-worker.mjs",
       "dist-electron/steam_api64.dll"
     ],
     "extraFiles": [

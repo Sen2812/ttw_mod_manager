@@ -1,8 +1,8 @@
 import { useT } from "../i18n";
-import { X, ExternalLink, FolderOpen, Copy, Check, Loader2, Trash2, BookmarkMinus, Swords } from "lucide-react";
+import { X, ExternalLink, FolderOpen, Copy, Check, Loader2, Trash2, BookmarkMinus, Swords, Languages } from "lucide-react";
 import ModCoverFallback from "./ModCoverFallback";
 import ModUnitsModal from "./units/ModUnitsModal";
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { useStore } from "../store";
@@ -13,6 +13,7 @@ import { getModWorkshopTags } from "@core/mod-manager/category-utils";
 import { getModDisplayName, getModSourceType, isLocalMod, isUsableWorkshopTitle, resolveModWorkshopId } from "@core/mod-manager/mod-display";
 import { getModUpdateStatus } from "@core/mod-manager/workshop-update-status";
 import { formatAddedTime } from "../utils/format-added-time";
+const TranslationModal = lazy(() => import("./TranslationModal"));
 
 interface ModDetailModalProps {
   mod: Mod;
@@ -28,6 +29,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
   const [imgError, setImgError] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [unitsOpen, setUnitsOpen] = useState(false);
+  const [translationOpen, setTranslationOpen] = useState(false);
   const currentGame = useStore(s => s.currentGame);
   const canViewUnits = currentGame === "wh3" && !mod.isMovie && !!mod.path;
   const [unsubscribeConfirmOpen, setUnsubscribeConfirmOpen] = useState(false);
@@ -52,7 +54,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
   }, [mod.name, mod.workshopId, mod.humanName, setMods]);
 
   useEffect(() => {
-    if (unitsOpen || unsubscribeConfirmOpen || deleteConfirmOpen || unsubscribeBusy) return;
+    if (unitsOpen || translationOpen || unsubscribeConfirmOpen || deleteConfirmOpen || unsubscribeBusy) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -60,7 +62,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [unitsOpen, unsubscribeConfirmOpen, deleteConfirmOpen, unsubscribeBusy, onClose]);
+  }, [unitsOpen, translationOpen, unsubscribeConfirmOpen, deleteConfirmOpen, unsubscribeBusy, onClose]);
 
   const displayName = getModDisplayName(mod);
   const workshopUrl = workshopPageUrl(mod.workshopId);
@@ -342,6 +344,12 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
               <FolderOpen className="w-3.5 h-3.5 shrink-0" />
               {t("moddetail.openFolder")}
             </button>
+            {!mod.isMovie && (
+              <button onClick={() => setTranslationOpen(true)} className="btn-morandi-ghost text-xs flex items-center gap-1.5 whitespace-nowrap">
+                <Languages className="w-3.5 h-3.5 shrink-0" />
+                {t("translation.open")}
+              </button>
+            )}
             {canViewUnits && (
               <button
                 onClick={() => setUnitsOpen(true)}
@@ -386,6 +394,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
       </div>
 
       {unitsOpen && <ModUnitsModal mod={mod} onClose={() => setUnitsOpen(false)} />}
+      {translationOpen && <Suspense fallback={null}><TranslationModal key={mod.path} mod={mod} onClose={() => setTranslationOpen(false)} /></Suspense>}
 
       {canUnsubscribe && (
         <ConfirmDialog

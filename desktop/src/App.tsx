@@ -17,6 +17,7 @@ import type { BootstrapResponse, Mod, ModsUpdatedPayload } from "./types";
 import { enabledModsSignature } from "./utils/enabled-mods-signature";
 
 const EncyclopediaPage = lazy(() => import("./components/encyclopedia/EncyclopediaPage"));
+const TranslationPage = lazy(() => import("./components/TranslationPage"));
 
 function sameModRow(a: Mod, b: Mod): boolean {
   return a === b
@@ -102,6 +103,7 @@ function AppShell() {
   const t = useT();
   const { setMods, setPresets, setGames, setCurrentGame, setFolderPaths, setIsScanning, saveCurrentState } = useStore();
   const showEncyclopedia = useStore((s) => s.activeView === "encyclopedia" && s.currentGame === "wh3");
+  const showTranslation = useStore((s) => s.activeView === "translation");
   const currentGame = useStore((s) => s.currentGame);
   const modsReady = useStore((s) => s.mods.length > 0);
   const encyclopediaModsSignature = useStore((s) =>
@@ -184,14 +186,19 @@ function AppShell() {
   return (
     <div className="app-shell flex flex-col">
       <TopBar />
-      {/* The mod list stays mounted so its scroll position and filters survive a visit to the encyclopedia. */}
-      <div className={clsx("flex-1 flex overflow-hidden", showEncyclopedia && "hidden")}>
+      {/* Keep the mod list mounted to retain scroll position and filters across pages. */}
+      <div className={clsx("flex-1 flex overflow-hidden", (showEncyclopedia || showTranslation) && "hidden")}>
         <Sidebar />
         <ModList />
       </div>
       {encyclopediaVisited && (
         <Suspense fallback={<div className="flex-1 bg-morandi-page animate-pulse" />}>
           <EncyclopediaPage active={showEncyclopedia} />
+        </Suspense>
+      )}
+      {showTranslation && (
+        <Suspense fallback={<div className="flex-1 bg-morandi-page animate-pulse" />}>
+          <TranslationPage key={currentGame} />
         </Suspense>
       )}
       <NewPresetModal />
