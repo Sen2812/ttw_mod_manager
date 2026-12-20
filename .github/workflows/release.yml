@@ -74,14 +74,39 @@ jobs:
             desktop/release/latest.yml
           if-no-files-found: error
 
-      - name: Create GitHub Release
+      - name: Upload assets to a draft release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          draft: true
           prerelease: ${{ inputs.prerelease }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             desktop/release/*.exe
             desktop/release/*.blockmap
             desktop/release/latest.yml
+
+      - name: Verify and publish the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $release = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,assets | ConvertFrom-Json
+          if (-not $release.isDraft) { throw 'Expected a draft release before publishing.' }
+          $version = $env:RELEASE_TAG -replace '^v', ''
+          $setup = "TTW Mod Manager-Setup-$version.exe"
+          $expected = @($setup, "TTW Mod Manager-Portable-$version.exe", "$setup.blockmap", "latest.yml")
+          foreach ($file in $expected) {
+            if (-not ($release.assets | Where-Object { $_.name -ceq $file -and $_.state -eq 'uploaded' -and $_.size -gt 0 })) {
+              throw "Release asset missing or incomplete: $file"
+            }
+          }
+          $options = @()
+          if ($env:PRERELEASE -eq 'true') { $options += '--latest=false' }
+          gh release edit $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --draft=false @options
