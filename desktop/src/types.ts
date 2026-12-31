@@ -218,7 +218,13 @@ declare global {
       getMods: () => Promise<Mod[]>;
       bootstrap: () => Promise<BootstrapResponse>;
       scanMods: () => Promise<{ mods: Mod[]; subscribedWorkshopIds: string[] }>;
-      importLocalPacks: () => Promise<{
+      pickLocalPacks: () => Promise<{
+        ok: boolean;
+        cancelled?: boolean;
+        error?: string;
+        paths?: string[];
+      }>;
+      importLocalPacks: (paths: string[]) => Promise<{
         ok: boolean;
         cancelled?: boolean;
         error?: string;

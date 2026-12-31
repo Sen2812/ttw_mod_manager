@@ -1,55 +1,13 @@
-/* Bundled LXGW WenKai Lite (霞鹜文楷轻便版) — SIL OFL 1.1, see public/fonts/OFL.txt */
-
-@font-face {
-  font-family: "LXGW WenKai Lite";
-  src: url("/fonts/LXGWWenKaiLite-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "LXGW WenKai Lite";
-  src: url("/fonts/LXGWWenKaiLite-Medium.ttf") format("truetype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* UI uses font-semibold (600); map to Medium so weights stay local. */
-@font-face {
-  font-family: "LXGW WenKai Lite";
-  src: url("/fonts/LXGWWenKaiLite-Medium.ttf") format("truetype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "LXGW WenKai Lite";
-  src: url("/fonts/LXGWWenKaiLite-Medium.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* UI font stacks. Both options use fonts shipped with Windows; no bundled font files. */
 
 :root {
-  --sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --book: "LXGW WenKai Lite", var(--sans);
-  --app-font: var(--sans);
-  --app-font-display: Georgia, var(--book);
-}
-
-html[data-ui-font="system"] {
+  --system-font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --yahei-font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  --app-font: var(--system-font);
+  /* Display text follows the selected interface font. */
   --app-font-display: var(--app-font);
-}
-
-html[data-ui-font="wenkai"] {
-  --app-font: var(--book);
-  --app-font-display: var(--book);
 }
 
 html[data-ui-font="yahei"] {
-  --app-font: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-  --app-font-display: var(--app-font);
+  --app-font: var(--yahei-font);
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, Loader2, Search, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, Loader2, X } from "lucide-react";
 import clsx from "clsx";
 import { useT } from "../i18n";
 import { useWorkshopTagLabel } from "../utils/workshop-tag-label";
 import type { ModListFilterState } from "../utils/mod-list-filters";
+import ModSearchInput from "./ModSearchInput";
 
 export type CatalogSortMode = "name" | "added";
 export type CatalogSortDirection = "asc" | "desc";
@@ -78,17 +79,13 @@ export default function ModListFiltersBar({
   return (
     <div ref={rootRef} className={className}>
       <div className="flex items-center gap-1.5">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-morandi-text-muted pointer-events-none" />
-          <input
-            type="search"
-            value={filters.query}
-            onChange={(e) => patch({ query: e.target.value })}
-            placeholder={t("modlist.filterNamePlaceholder")}
-            className="input-morandi !pl-8 !py-1.5 !text-xs w-full"
-            aria-label={t("modlist.filterByName")}
-          />
-        </div>
+        <ModSearchInput
+          className="relative flex-1 min-w-0"
+          value={filters.query}
+          onChange={(query) => patch({ query })}
+          placeholder={t("modlist.filterNamePlaceholder")}
+          ariaLabel={t("modlist.filterByName")}
+        />
 
         <div className="relative shrink-0 flex items-stretch rounded-lg border border-morandi-border bg-morandi-page">
           <button

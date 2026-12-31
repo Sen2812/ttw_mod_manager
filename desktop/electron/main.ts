@@ -1377,7 +1377,7 @@ function registerIpc() {
     await mm.scanMods({ deferNetwork: true, skipSteamSubscriptionFetch: pendingDownloadLocked.size > 0, preserveProfileState: true });
     return { mods: mm.getMods(), subscribedWorkshopIds: mm.subscribedWorkshopIds };
   });
-  ipcMain.handle("import-local-packs", async () => {
+  ipcMain.handle("pick-local-packs", async () => {
     await ensureInit();
     if (!mm.folderPaths.gamePath) {
       return { ok: false, error: "NO_GAME_PATH" };
@@ -1388,9 +1388,25 @@ function registerIpc() {
       properties: ["openFile", "multiSelections"],
     });
     if (!selected?.length) return { ok: false, cancelled: true };
+    return { ok: true, paths: selected };
+  });
+  ipcMain.handle("import-local-packs", async (_e, sourcePaths: unknown) => {
+    await ensureInit();
+    if (!mm.folderPaths.gamePath) {
+      return { ok: false, error: "NO_GAME_PATH" };
+    }
+    const paths = Array.isArray(sourcePaths)
+      ? sourcePaths.filter((p): p is string => typeof p === "string" && p.length > 0)
+      : [];
+    if (paths.length === 0) return { ok: false, error: "NO_FILES" };
     try {
-      const importResult = mm.importLocalPacks(selected);
-      await mm.scanMods({ deferNetwork: true, skipSteamSubscriptionFetch: pendingDownloadLocked.size > 0 });
+      const importResult = mm.importLocalPacks(paths);
+      await mm.scanMods({
+        deferNetwork: true,
+        skipSteamSubscriptionFetch: pendingDownloadLocked.size > 0,
+        // Importing must not discard unsaved enable/order edits from the current profile.
+        preserveProfileState: true,
+      });
       return { ok: true, ...importResult, mods: mm.getMods() };
     } catch (e: any) {
       return { ok: false, error: e.message };

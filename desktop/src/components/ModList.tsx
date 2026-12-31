@@ -19,6 +19,7 @@ import type { Mod, ModConflictStats } from "../types";
 import ModDetailModal from "./ModDetailModal";
 import ConfirmDialog from "./ConfirmDialog";
 import ModListFiltersBar, { type CatalogSortDirection, type CatalogSortMode } from "./ModListFiltersBar";
+import ModSearchInput from "./ModSearchInput";
 import ModCoverFallback from "./ModCoverFallback";
 import ModRowTags from "./ModRowTags";
 import { useModListVirtualizer, VirtualModRows } from "./VirtualModRows";
@@ -44,6 +45,7 @@ import {
 import { useWorkshopTagLabel } from "../utils/workshop-tag-label";
 
 const PROFILE_PREFIX = "profile:";
+type BatchConfirmAction = "enable" | "disable";
 
 function profileId(modName: string): string {
   return `${PROFILE_PREFIX}${modName}`;
@@ -310,6 +312,8 @@ const CatalogModRow = memo(function CatalogModRow({
 
 interface ProfileModRowProps {
   mod: Mod;
+  /** 1-based position in the full enabled load order (independent of search). */
+  orderNumber: number;
   overwriteStats?: ModConflictStats;
   overwriteTooltip?: string;
   onShowDetail: (mod: Mod) => void;
@@ -324,19 +328,22 @@ interface ProfileModRowProps {
   hasUpdate: boolean;
   isAtListTop: boolean;
   isAtListBottom: boolean;
+  /** Search hides part of the load order, so reordering is paused while it is active. */
+  reorderLocked: boolean;
 }
 
 const ProfileModRow = memo(function ProfileModRow({
-  mod, overwriteStats, overwriteTooltip, onShowDetail, onShowCompat, onShowDependency, onShowUpdate, onRequestDownload, onRemove,
+  mod, orderNumber, overwriteStats, overwriteTooltip, onShowDetail, onShowCompat, onShowDependency, onShowUpdate, onRequestDownload, onRemove,
   onMoveUp, onMoveDown,
   dependencyIssueCount, hasUpdate,
-  isAtListTop, isAtListBottom,
+  isAtListTop, isAtListBottom, reorderLocked,
 }: ProfileModRowProps) {
   const t = useT();
   const isCheckingPrerequisites = useStore(s => !!s.prerequisiteChecking[mod.name]);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: profileId(mod.name),
     data: { kind: "profile", modName: mod.name },
+    disabled: reorderLocked,
     // Virtualized lists remount rows constantly; layout animation causes scroll flicker.
     animateLayoutChanges: () => false,
   });
@@ -359,21 +366,29 @@ const ProfileModRow = memo(function ProfileModRow({
       onDoubleClick={() => onShowDetail(mod)}
     >
       <div className="row-order flex items-center gap-0.5 shrink-0">
+        <span
+          className="order-index"
+          data-load-order-index={orderNumber}
+          aria-label={t("modlist.loadOrderNumber", { n: orderNumber })}
+        >
+          {orderNumber}
+        </span>
         <div
           {...attributes}
           {...listeners}
+          aria-disabled={reorderLocked || undefined}
           className="drag-handle"
-          title={t("modlist.dragReorderHint")}
-          aria-label={t("modlist.dragReorderHint")}
+          title={reorderLocked ? t("modlist.filterReorderLocked") : t("modlist.dragReorderHint")}
+          aria-label={reorderLocked ? t("modlist.filterReorderLocked") : t("modlist.dragReorderHint")}
         >
           <GripVertical className="w-4 h-4 text-morandi-text-secondary" />
         </div>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onMoveUp(mod); }}
-          disabled={isAtListTop}
+          disabled={reorderLocked || isAtListTop}
           className="icon-btn-bordered"
-          title={t("modlist.moveUpHint")}
+          title={reorderLocked ? t("modlist.filterReorderLocked") : t("modlist.moveUpHint")}
           aria-label={t("modlist.moveUp")}
         >
           <ArrowUp className="w-3.5 h-3.5" strokeWidth={2.25} />
@@ -381,9 +396,9 @@ const ProfileModRow = memo(function ProfileModRow({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onMoveDown(mod); }}
-          disabled={isAtListBottom}
+          disabled={reorderLocked || isAtListBottom}
           className="icon-btn-bordered"
-          title={t("modlist.moveDownHint")}
+          title={reorderLocked ? t("modlist.filterReorderLocked") : t("modlist.moveDownHint")}
           aria-label={t("modlist.moveDown")}
         >
           <ArrowDown className="w-3.5 h-3.5" strokeWidth={2.25} />
@@ -448,7 +463,7 @@ function ModPanel({
 }: {
   title: string;
   titleHint?: string;
-  count: number;
+  count: number | string;
   batchAction: ReactNode;
   headerExtra?: ReactNode;
   dropId: string;
@@ -522,6 +537,10 @@ export default function ModList() {
   const [catalogSort, setCatalogSort] = useState<CatalogSortMode>("name");
   const [catalogSortDir, setCatalogSortDir] = useState<CatalogSortDirection>("asc");
   const [subscriptionTimesBusy, setSubscriptionTimesBusy] = useState(false);
+  const [profileQuery, setProfileQuery] = useState("");
+  const [batchConfirm, setBatchConfirm] = useState<BatchConfirmAction | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
 
   const handleCatalogSort = useCallback(async (mode: CatalogSortMode) => {
     setCatalogSort(mode);
@@ -557,7 +576,19 @@ export default function ModList() {
     return filterMods(ordered, modFilters, filterOptions);
   }, [mods, modFilters, filterOptions, catalogSort, catalogSortDir]);
 
+  const disabledCount = useMemo(() => mods.filter(m => !m.isEnabled).length, [mods]);
   const profileMods = useMemo(() => getEnabledModsInLoadOrder(mods), [mods]);
+  const profileOrderNumbers = useMemo(() => {
+    const numbers = new Map<string, number>();
+    profileMods.forEach((mod, index) => numbers.set(mod.name, index + 1));
+    return numbers;
+  }, [profileMods]);
+  const profileSearchActive = profileQuery.trim().length > 0;
+  const profileSearchApplied = profileSearchActive && profileMods.length > 0;
+  const visibleProfileMods = useMemo(
+    () => filterMods(profileMods, { ...DEFAULT_MOD_LIST_FILTERS, query: profileQuery }, filterOptions),
+    [profileMods, profileQuery, filterOptions],
+  );
 
   const outdatedCount = useMemo(() => mods.filter(isModOutdated).length, [mods]);
 
@@ -625,12 +656,14 @@ export default function ModList() {
     if (!mod || isAwaitingDownloadOnly(mod)) return;
 
     let nextMods = mods;
+    const hadEnabledMods = mods.some(m => m.isEnabled);
     if (!mod.isEnabled) {
       try {
         const enabled = await window.api.enableMod(modName);
         if (!Array.isArray(enabled)) return;
         nextMods = enabled;
         setMods(nextMods);
+        if (!hadEnabledMods) setProfileQuery("");
       } catch (e) {
         console.error("Failed to enable mod:", e);
         setImportMessage(t("modlist.enableFailed", { error: e instanceof Error ? e.message : String(e) }));
@@ -648,6 +681,7 @@ export default function ModList() {
       if (Array.isArray(result)) {
         setMods(result);
         markDirty();
+        if (!result.some((m) => m.isEnabled)) setProfileQuery("");
       }
     } catch (e) {
       console.error("Failed to remove mod from profile:", e);
@@ -709,8 +743,13 @@ export default function ModList() {
   }, [markDirty, setMods, t]);
 
   const handleEnableAll = useCallback(async () => {
-    const disabledCount = mods.filter((m) => !m.isEnabled).length;
-    if (disabledCount === 0) return;
+    if (batchBusy) return;
+    const disabledNow = mods.filter((m) => !m.isEnabled).length;
+    if (disabledNow === 0) {
+      setBatchConfirm(null);
+      return;
+    }
+    setBatchBusy(true);
     try {
       const result = await window.api.enableAll();
       const nextMods = Array.isArray(result) ? result : result?.mods;
@@ -729,19 +768,28 @@ export default function ModList() {
     } catch (e) {
       console.error("Failed to enable all mods:", e);
       setImportMessage(t("modlist.enableAllFailed", { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setBatchBusy(false);
+      setBatchConfirm(null);
     }
-  }, [mods, setMods, markDirty, t]);
+  }, [mods, setMods, markDirty, t, batchBusy]);
 
   const handleDisableAll = useCallback(async () => {
-    const enabledCount = mods.filter((m) => m.isEnabled).length;
-    if (enabledCount === 0) return;
+    if (batchBusy) return;
+    const enabledNow = mods.filter((m) => m.isEnabled).length;
+    if (enabledNow === 0) {
+      setBatchConfirm(null);
+      return;
+    }
+    setBatchBusy(true);
     try {
       const result = await window.api.disableAll();
       if (Array.isArray(result)) {
         setMods(result);
         markDirty();
+        if (!result.some((m) => m.isEnabled)) setProfileQuery("");
         const remaining = result.filter((m) => m.isEnabled).length;
-        const moved = enabledCount - remaining;
+        const moved = enabledNow - remaining;
         if (moved > 0) {
           setImportMessage(t("modlist.allOffResult", { n: moved }));
         }
@@ -749,8 +797,11 @@ export default function ModList() {
     } catch (e) {
       console.error("Failed to disable all mods:", e);
       setImportMessage(t("modlist.disableAllFailed", { error: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setBatchBusy(false);
+      setBatchConfirm(null);
     }
-  }, [mods, setMods, markDirty, t]);
+  }, [mods, setMods, markDirty, t, batchBusy]);
 
   const handleRescan = useCallback(async () => {
     setIsScanning(true);
@@ -802,9 +853,21 @@ export default function ModList() {
   }, [outdatedCount, setMods, setIsCheckingUpdates, t]);
 
   const handleImportLocal = useCallback(async () => {
-    setIsScanning(true);
+    if (importBusy) return;
+    // Opening the file picker is not a rescan: keep both lists visible until files are chosen.
+    setImportBusy(true);
     try {
-      const result = await window.api.importLocalPacks();
+      const picked = await window.api.pickLocalPacks();
+      if (picked.cancelled) return;
+      if (!picked.ok || !picked.paths?.length) {
+        setImportMessage(
+          picked.error === "NO_GAME_PATH"
+            ? t("modlist.importNoGamePath")
+            : picked.error ?? t("modlist.importNothing"),
+        );
+        return;
+      }
+      const result = await window.api.importLocalPacks(picked.paths);
       if (result.cancelled) return;
       if (!result.ok) {
         setImportMessage(
@@ -824,9 +887,9 @@ export default function ModList() {
     } catch (e) {
       console.error("Failed to import local packs:", e);
     } finally {
-      setIsScanning(false);
+      setImportBusy(false);
     }
-  }, [setMods, setIsScanning, t]);
+  }, [importBusy, setMods, t]);
 
   const handleDeleteLocal = useCallback(async (mod: Mod) => {
     try {
@@ -913,8 +976,8 @@ export default function ModList() {
   }), [handleShowDetail, handleShowCompat, handleShowDependency, handleShowUpdate, handleRequestDownload]);
 
   const profileSortableIds = useMemo(
-    () => profileMods.map((m) => profileId(m.name)),
-    [profileMods],
+    () => visibleProfileMods.map((m) => profileId(m.name)),
+    [visibleProfileMods],
   );
 
   const overwriteTooltips = useMemo(() => {
@@ -931,12 +994,16 @@ export default function ModList() {
   const catalogScrollRef = useRef<HTMLDivElement>(null);
   const profileScrollRef = useRef<HTMLDivElement>(null);
   const catalogVirtualizer = useModListVirtualizer(catalogMods.length, catalogScrollRef);
-  const profileVirtualizer = useModListVirtualizer(profileMods.length, profileScrollRef);
+  const profileVirtualizer = useModListVirtualizer(visibleProfileMods.length, profileScrollRef);
 
   useEffect(() => {
     catalogScrollRef.current?.scrollTo({ top: 0 });
     profileScrollRef.current?.scrollTo({ top: 0 });
   }, [activePresetName]);
+
+  useEffect(() => {
+    profileScrollRef.current?.scrollTo({ top: 0 });
+  }, [profileQuery]);
 
   const profileTitle = activePresetName === "Default" ? t("sidebar.defaultProfile") : activePresetName || t("topbar.title");
 
@@ -952,17 +1019,19 @@ export default function ModList() {
         </div>
         <button
           onClick={handleImportLocal}
-          disabled={isScanning}
+          disabled={isScanning || importBusy}
           className="btn-morandi-ghost text-xs flex items-center gap-1"
           title={t("modlist.importLocalTooltip")}
         >
-          <FolderInput className="w-3.5 h-3.5" />
+          {importBusy
+            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            : <FolderInput className="w-3.5 h-3.5" />}
           {t("modlist.importLocal")}
         </button>
         <button
           type="button"
           onClick={handleRescan}
-          disabled={isScanning || isCheckingUpdates || profileSwitching}
+          disabled={isScanning || isCheckingUpdates || profileSwitching || importBusy}
           className="btn-morandi-ghost text-xs flex items-center gap-1"
           title={t("modlist.rescanTooltip")}
         >
@@ -971,7 +1040,7 @@ export default function ModList() {
         </button>
         <button
           onClick={handleCheckUpdates}
-          disabled={isCheckingUpdates || isScanning}
+          disabled={isCheckingUpdates || isScanning || importBusy}
           className="btn-morandi-ghost text-xs flex items-center gap-1 relative"
           title={t("update.checkUpdatesTooltip")}
         >
@@ -987,7 +1056,7 @@ export default function ModList() {
           <button
             type="button"
             onClick={() => setUpdateAllOpen(true)}
-            disabled={isCheckingUpdates || isScanning}
+            disabled={isCheckingUpdates || isScanning || importBusy}
             className="btn-morandi-ghost text-xs flex items-center gap-1 text-morandi-accent"
             title={t("update.updateAllTooltip")}
           >
@@ -1018,8 +1087,8 @@ export default function ModList() {
             batchAction={(
               <button
                 type="button"
-                onClick={() => { void handleEnableAll(); }}
-                disabled={isScanning || catalogMods.length === 0}
+                onClick={() => setBatchConfirm("enable")}
+                disabled={isScanning || importBusy || disabledCount === 0}
                 className="btn-morandi-ghost text-xs flex items-center gap-1"
                 title={t("modlist.allOnHint")}
               >
@@ -1057,8 +1126,11 @@ export default function ModList() {
                     {t("modlist.clearFilters")}
                   </button>
                 ) : !mods.length && (
-                  <button className="btn-morandi-accent-soft" onClick={handleImportLocal}>
-                    <FolderInput className="w-4 h-4" />{t("modlist.importLocal")}
+                  <button className="btn-morandi-accent-soft" onClick={handleImportLocal} disabled={importBusy}>
+                    {importBusy
+                      ? <Loader2 className="w-4 h-4 animate-spin" />
+                      : <FolderInput className="w-4 h-4" />}
+                    {t("modlist.importLocal")}
                   </button>
                 )}
               </div>
@@ -1086,31 +1158,52 @@ export default function ModList() {
           <ModPanel
             title={t("modlist.panelEnabledMods")}
             titleHint={t("modlist.profilePanelHint")}
-            count={profileMods.length}
+            count={profileSearchApplied ? `${visibleProfileMods.length}/${profileMods.length}` : profileMods.length}
             headerExtra={(
-              <div className="order-guide" title={t("modlist.loadOrderHint")}>
-                <ArrowDown className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t("modlist.orderGuide")}</span>
-                <button
-                  type="button"
-                  onClick={() => setAutoSortOpen(true)}
-                  disabled={isScanning || autoSortBusy || profileMods.length === 0}
-                  className="btn-morandi-ghost text-xs flex items-center gap-1"
-                  title={t("modlist.autoSortTooltip")}
-                >
-                  {autoSortBusy
-                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    : <ListOrdered className="w-3.5 h-3.5" />}
-                  {t("modlist.autoSort")}
-                </button>
+              <div className="mt-2">
+                <div className="flex items-center gap-1.5">
+                  <ModSearchInput
+                    className="relative flex-1 min-w-0"
+                    value={profileQuery}
+                    onChange={setProfileQuery}
+                    placeholder={t("modlist.profileSearchPlaceholder")}
+                    ariaLabel={t("modlist.profileSearchLabel")}
+                  />
+                  <div
+                    className="order-guide !mt-0 !h-auto shrink-0"
+                    title={profileSearchApplied ? t("modlist.dragDisabledHint") : undefined}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAutoSortOpen(true)}
+                      disabled={isScanning || importBusy || autoSortBusy || profileMods.length === 0}
+                      className="btn-morandi-ghost text-xs flex items-center gap-1"
+                      title={t("modlist.autoSortTooltip")}
+                    >
+                      {autoSortBusy
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <ListOrdered className="w-3.5 h-3.5" />}
+                      {t("modlist.autoSort")}
+                    </button>
+                  </div>
+                </div>
+                {profileSearchApplied && (
+                  <p
+                    className="mt-1.5 text-[11px] leading-tight text-morandi-text-muted"
+                    title={t("modlist.dragDisabledHint")}
+                    role="status"
+                  >
+                    {t("modlist.filterReorderLocked")}
+                  </p>
+                )}
               </div>
             )}
             dropId="profile-panel"
             batchAction={(
               <button
                 type="button"
-                onClick={() => { void handleDisableAll(); }}
-                disabled={isScanning || profileMods.length === 0}
+                onClick={() => setBatchConfirm("disable")}
+                disabled={isScanning || importBusy || profileMods.length === 0}
                 className="btn-morandi-ghost text-xs flex items-center gap-1"
                 title={t("modlist.allOffHint")}
               >
@@ -1126,17 +1219,26 @@ export default function ModList() {
                 <p>{t("modlist.emptyProfile")}</p>
                 <span>{t("modlist.enableGuide")}</span>
               </div>
+            ) : visibleProfileMods.length === 0 ? (
+              <div className="mod-empty">
+                <SearchX />
+                <p>{t("modlist.profileNoMatch")}</p>
+                <button type="button" className="link-accent" onClick={() => setProfileQuery("")}>
+                  {t("modlist.clearSearch")}
+                </button>
+              </div>
             ) : undefined}
           >
             <SortableContext items={profileSortableIds} strategy={verticalListSortingStrategy}>
-              {profileMods.length > 0 && (
+              {visibleProfileMods.length > 0 && (
                 <VirtualModRows
                   virtualizer={profileVirtualizer}
-                  items={profileMods}
+                  items={visibleProfileMods}
                   getItemKey={(mod) => mod.name}
                   renderItem={(mod) => (
                     <ProfileModRow
                       mod={mod}
+                      orderNumber={profileOrderNumbers.get(mod.name) ?? 0}
                       overwriteStats={overwriteStatsMap?.[mod.name]}
                       overwriteTooltip={overwriteTooltips[mod.name]}
                       {...sharedRowProps}
@@ -1147,6 +1249,7 @@ export default function ModList() {
                       hasUpdate={!!outdatedByName[mod.name]}
                       isAtListTop={mod.name === listEdgeByName.top}
                       isAtListBottom={mod.name === listEdgeByName.bottom}
+                      reorderLocked={profileSearchApplied}
                     />
                   )}
                 />
@@ -1193,6 +1296,28 @@ export default function ModList() {
         variant="warning"
         onConfirm={() => { void handleUpdateAll(); }}
         onCancel={() => { if (!isCheckingUpdates) setUpdateAllOpen(false); }}
+      />
+
+      <ConfirmDialog
+        open={batchConfirm === "enable"}
+        busy={batchBusy}
+        title={t("modlist.allOn")}
+        message={t("modlist.allOnConfirmMsg", { n: disabledCount })}
+        confirmText={t("modlist.allOn")}
+        variant="primary"
+        onConfirm={() => { void handleEnableAll(); }}
+        onCancel={() => { if (!batchBusy) setBatchConfirm(null); }}
+      />
+
+      <ConfirmDialog
+        open={batchConfirm === "disable"}
+        busy={batchBusy}
+        title={t("modlist.allOff")}
+        message={t("modlist.allOffConfirmMsg", { n: profileMods.length })}
+        confirmText={t("modlist.allOff")}
+        variant="warning"
+        onConfirm={() => { void handleDisableAll(); }}
+        onCancel={() => { if (!batchBusy) setBatchConfirm(null); }}
       />
 
       {selectedMod && mods.some(m => m.name === selectedMod.name) && (

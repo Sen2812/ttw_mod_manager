@@ -6,6 +6,11 @@ import renderer from "vite-plugin-electron-renderer";
 import path from "path";
 import { copyFileSync, mkdirSync } from "fs";
 
+// Some IDE/agent terminals export ELECTRON_RUN_AS_NODE=1. Inheriting it makes the
+// Electron binary run as plain Node, so its ESM entry cannot import "electron".
+// Keep the dev launcher working regardless of the parent shell's environment.
+delete process.env.ELECTRON_RUN_AS_NODE;
+
 function copyElectronAssets(): void {
   const outDir = path.resolve(__dirname, "dist-electron");
   mkdirSync(outDir, { recursive: true });

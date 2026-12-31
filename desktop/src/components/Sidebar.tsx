@@ -393,7 +393,7 @@ export default function Sidebar() {
         open={presetToDelete !== null}
         title={t("sidebar.deleteTitle")}
         message={presetToDelete ? t("sidebar.deleteConfirm", { name: presetToDelete }) : ""}
-        confirmText={t("common.delete")}
+          confirmText={t("sidebar.deleteTitle")}
         variant="danger"
         onConfirm={confirmDelete}
         onCancel={() => setPresetToDelete(null)}

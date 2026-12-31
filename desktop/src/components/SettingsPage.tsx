@@ -359,10 +359,6 @@ export default function SettingsPage() {
                 ))}
               </select>
             </div>
-            <div className="font-sample">
-              <strong>{t("settings.font.sampleTitle")}</strong>
-              <span>{t("settings.font.sampleBody")} · 0123456789</span>
-            </div>
           </div>
 
           {/* Scale Section */}
@@ -390,7 +386,6 @@ export default function SettingsPage() {
           <section className="space-y-3" aria-labelledby="translation-settings-heading">
             <div>
               <h3 id="translation-settings-heading" className="section-title">{t("translation.settingsTitle")}</h3>
-              <p className="section-desc">{t("translation.settingsDesc")}</p>
             </div>
             <div className="surface-muted p-4 space-y-3">
               <fieldset disabled={!savedConnection || translationSaving} className="min-w-0 space-y-3">

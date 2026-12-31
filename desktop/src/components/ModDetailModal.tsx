@@ -399,6 +399,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
               : t("moddetail.unsubscribeConfirmMsg", { name: displayName })
           }
           confirmText={unsubscribeBusy ? t("moddetail.unsubscribing") : t("moddetail.unsubscribe")}
+          cancelText={t("moddetail.keepSubscription")}
           variant="danger"
           onConfirm={() => { void handleUnsubscribe(); }}
           onCancel={() => {
@@ -414,7 +415,7 @@ export default function ModDetailModal({ mod, onClose, onShowUpdate, onDeleteLoc
           open={deleteConfirmOpen}
           title={t("moddetail.deleteConfirmTitle")}
           message={t("moddetail.deleteConfirmMsg", { name: displayName })}
-          confirmText={t("common.delete")}
+          confirmText={t("moddetail.deleteLocal")}
           variant="danger"
           onConfirm={() => {
             setDeleteConfirmOpen(false);

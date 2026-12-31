@@ -1,28 +1,30 @@
 /**
  * UI font preference (renderer-only, localStorage).
- * Campaign pairs bundled WenKai headings with system body text. All options work offline.
+ * Both options use fonts shipped with Windows; no font files are bundled.
  */
 
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
-export type UiFontId = "campaign" | "wenkai" | "system" | "yahei";
+export type UiFontId = "system" | "yahei";
 
 export interface UiFontOption {
   id: UiFontId;
   /** i18n key for the option label */
   labelKey: string;
-  bundled?: boolean;
 }
 
 export const UI_FONT_OPTIONS: readonly UiFontOption[] = [
-  { id: "campaign", labelKey: "settings.font.campaign", bundled: true },
   { id: "system", labelKey: "settings.font.system" },
-  { id: "wenkai", labelKey: "settings.font.wenkai", bundled: true },
   { id: "yahei", labelKey: "settings.font.yahei" },
 ] as const;
 
-const DEFAULT_FONT: UiFontId = "campaign";
+const DEFAULT_FONT: UiFontId = "system";
+
+/** Map removed options and unknown values to the system font. */
+export function normalizeUiFontId(value: unknown): UiFontId {
+  return value === "yahei" ? "yahei" : DEFAULT_FONT;
+}
 
 interface UiFontState {
   fontId: UiFontId;
@@ -30,7 +32,7 @@ interface UiFontState {
 }
 
 export function isUiFontId(value: unknown): value is UiFontId {
-  return UI_FONT_OPTIONS.some(({ id }) => id === value);
+  return value === "system" || value === "yahei";
 }
 
 /** Apply the active font to <html data-ui-font="..."> for CSS variable stacks. */
@@ -52,9 +54,14 @@ export const useUiFontStore = create<UiFontState>()(
       name: "ui-font-storage",
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ fontId: s.fontId }),
+      merge: (persisted, current) => ({
+        ...current,
+        fontId: normalizeUiFontId((persisted as { fontId?: unknown } | undefined)?.fontId),
+      }),
       onRehydrateStorage: () => (state) => {
-        const id = state?.fontId && isUiFontId(state.fontId) ? state.fontId : DEFAULT_FONT;
-        applyUiFont(id);
+        if (!state) return;
+        // Write the normalized choice back so removed option IDs do not linger in storage.
+        state.setFontId(normalizeUiFontId(state.fontId));
       },
     },
   ),
@@ -63,5 +70,5 @@ export const useUiFontStore = create<UiFontState>()(
 /** Call once at startup before first paint when possible. */
 export function initUiFont(): void {
   const stored = useUiFontStore.getState().fontId;
-  applyUiFont(isUiFontId(stored) ? stored : DEFAULT_FONT);
+  applyUiFont(normalizeUiFontId(stored));
 }
