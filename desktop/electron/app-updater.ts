@@ -89,7 +89,8 @@ function ensureConfigured(): boolean {
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  autoUpdater.allowPrerelease = false;
+  // Prerelease installs follow their channel (alpha/beta); stable installs only see stable releases.
+  autoUpdater.allowPrerelease = app.getVersion().includes("-");
 
   autoUpdater.on("checking-for-update", () => {
     pushState({ phase: "checking", error: undefined });

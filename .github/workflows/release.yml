@@ -100,12 +100,10 @@ jobs:
           $release = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft,assets | ConvertFrom-Json
           if (-not $release.isDraft) { throw 'Expected a draft release before publishing.' }
           $version = $env:RELEASE_TAG -replace '^v', ''
-          $setup = "TTW Mod Manager-Setup-$version.exe"
-          $expected = @($setup, "TTW Mod Manager-Portable-$version.exe", "$setup.blockmap", "latest.yml")
+          $setup = "TTW-Mod-Manager-Setup-$version.exe"
+          $expected = @($setup, "TTW-Mod-Manager-Portable-$version.exe", "$setup.blockmap", "latest.yml")
           foreach ($file in $expected) {
-            # GitHub normalizes spaces in upload names to periods.
-            $uploadName = $file.Replace(' ', '.')
-            if (-not ($release.assets | Where-Object { ($_.name -ceq $file -or $_.name -ceq $uploadName) -and $_.state -eq 'uploaded' -and $_.size -gt 0 })) {
+            if (-not ($release.assets | Where-Object { $_.name -ceq $file -and $_.state -eq 'uploaded' -and $_.size -gt 0 })) {
               throw "Release asset missing or incomplete: $file"
             }
           }

@@ -1,6 +1,6 @@
 {
   "name": "mod-manager-desktop",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Total War Mod Manager — Desktop GUI",
   "author": "Sen2812",
   "type": "module",
@@ -107,15 +107,15 @@
           ]
         }
       ],
-      "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+      "artifactName": "TTW-Mod-Manager-${version}-${os}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "TTW-Mod-Manager-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "${productName}-Portable-${version}.${ext}"
+      "artifactName": "TTW-Mod-Manager-Portable-${version}.${ext}"
     }
   }
 }
